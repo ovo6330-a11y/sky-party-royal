@@ -1,2530 +1,1765 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KCM 파티 아케이드 — 멀티플레이 & 무인도 · 고스톱</title>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<style>
-  :root {
-    --bg: #0f172a;
-    --panel: #1e293b;
-    --panel-2: #0b1120;
-    --border: #334155;
-    --text: #f8fafc;
-    --muted: #94a3b8;
-    --accent: #38bdf8;
-    --accent-2: #22c55e;
-    --warn: #f59e0b;
-    --danger: #ef4444;
-    --purple: #a855f7;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
-    background: radial-gradient(circle at top, #172554 0%, var(--bg) 52%);
-    color: var(--text);
-    min-height: 100vh;
-    padding: 16px;
-  }
-  .app {
-    max-width: 1120px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-  }
-  header.topbar {
-    background: rgba(30, 41, 59, 0.92);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 14px 18px;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-  .brand h1 {
-    margin: 0;
-    font-size: 1.25rem;
-    letter-spacing: -0.02em;
-  }
-  .brand p {
-    margin: 2px 0 0;
-    font-size: 0.82rem;
-    color: var(--muted);
-  }
-  .conn-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    font-size: 0.84rem;
-  }
-  .dot {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--warn);
-  }
-  .dot.ok { background: var(--accent-2); }
-  .dot.err { background: var(--danger); }
-
-  .card {
-    background: rgba(30, 41, 59, 0.9);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 16px;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    align-items: center;
-  }
-  .grid-2 {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 14px;
-  }
-  input, select, button {
-    font-family: inherit;
-    font-size: 0.92rem;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    padding: 9px 12px;
-    color: var(--text);
-    background: var(--panel-2);
-  }
-  input:focus, select:focus {
-    outline: 2px solid var(--accent);
-    border-color: var(--accent);
-  }
-  button {
-    cursor: pointer;
-    font-weight: 600;
-    transition: transform 0.08s ease, filter 0.15s ease, opacity 0.15s ease;
-  }
-  button:hover:not(:disabled) { filter: brightness(1.08); }
-  button:active:not(:disabled) { transform: scale(0.98); }
-  button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .btn-primary { background: #0284c7; border-color: #0ea5e9; }
-  .btn-green { background: #15803d; border-color: #22c55e; }
-  .btn-amber { background: #b45309; border-color: #f59e0b; }
-  .btn-purple { background: #7e22ce; border-color: #a855f7; }
-  .btn-danger { background: #b91c1c; border-color: #ef4444; }
-  .btn-ghost { background: var(--panel-2); border-color: var(--border); }
-
-  .mode-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-    gap: 8px;
-    margin-top: 10px;
-  }
-  .mode-btn {
-    text-align: left;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-  .mode-btn.active {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 1px var(--accent) inset;
-    background: #0c2742;
-  }
-  .mode-btn small { color: var(--muted); font-size: 0.75rem; font-weight: 400; }
-
-  .players-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .player-chip {
-    padding: 7px 12px;
-    border-radius: 10px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    font-size: 0.85rem;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-  .player-chip.turn {
-    border-color: var(--warn);
-    box-shadow: 0 0 0 1px var(--warn);
-    background: #2c1f07;
-  }
-
-  .hud-strip {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 10px 14px;
-    margin-bottom: 12px;
-  }
-  .timer-pill {
-    padding: 5px 11px;
-    border-radius: 999px;
-    font-weight: 700;
-    font-size: 0.9rem;
-    background: #172554;
-    border: 1px solid #3b82f6;
-  }
-  .timer-pill.urgent {
-    background: #450a0a;
-    border-color: var(--danger);
-    color: #fca5a5;
-  }
-
-  .liar-arena {
-    position: relative;
-    width: 100%;
-    max-width: 560px;
-    height: 360px;
-    margin: 12px auto;
-    border-radius: 24px;
-    background: radial-gradient(circle at center, #132844 0%, #091324 100%);
-    border: 1px solid var(--border);
-    overflow: hidden;
-  }
-  .liar-center-table {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: 148px;
-    height: 148px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #334155, #1e293b 70%, #0f172a);
-    border: 3px solid #64748b;
-    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(56, 189, 248, 0.15);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 10px;
-    z-index: 2;
-  }
-  .liar-center-table small {
-    font-size: 0.72rem;
-    color: var(--muted);
-  }
-  .liar-center-table strong {
-    font-size: 0.95rem;
-    color: #38bdf8;
-    margin-top: 3px;
-  }
-  .liar-seat {
-    position: absolute;
-    transform: translate(-50%, -50%);
-    width: 112px;
-    padding: 7px 8px;
-    border-radius: 14px;
-    background: #1e293b;
-    border: 2px solid #475569;
-    text-align: center;
-    font-size: 0.78rem;
-    z-index: 3;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.4);
-  }
-  .liar-seat.speaking {
-    border-color: #facc15;
-    background: #2f2306;
-    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.28);
-  }
-  .liar-seat.votable {
-    cursor: pointer;
-    border-color: #38bdf8;
-  }
-  .liar-seat.selected-vote {
-    border-color: #f97316;
-    background: #3b1708;
-    box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.35);
-  }
-  .liar-chair-icon {
-    font-size: 1.05rem;
-    line-height: 1.1;
-  }
-  .liar-seat-name {
-    font-weight: 700;
-    margin-top: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .liar-speech-bubble {
-    margin-top: 4px;
-    padding: 3px 6px;
-    border-radius: 8px;
-    background: #0f172a;
-    border: 1px solid #334155;
-    color: #fde047;
-    font-size: 0.72rem;
-    word-break: break-all;
-  }
-
-  .log-box {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px 12px;
-    height: 150px;
-    overflow-y: auto;
-    font-size: 0.85rem;
-    line-height: 1.45;
-  }
-  .log-line { margin-bottom: 4px; }
-  .log-line span.time { color: var(--muted); font-size: 0.76rem; margin-right: 6px; }
-
-  canvas.draw-canvas {
-    width: 100%;
-    max-width: 640px;
-    height: 310px;
-    background: #ffffff;
-    border-radius: 12px;
-    border: 2px solid var(--border);
-    touch-action: none;
-    display: block;
-  }
-  .palette-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-    margin: 8px 0;
-  }
-  .swatch {
-    width: 26px;
-    height: 26px;
-    border-radius: 50%;
-    border: 2px solid rgba(255,255,255,0.35);
-    padding: 0;
-  }
-  .swatch.selected {
-    transform: scale(1.16);
-    border-color: #ffffff;
-    box-shadow: 0 0 0 2px var(--accent);
-  }
-
-  .island-stats {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-  .stat-box {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    padding: 10px;
-    text-align: center;
-  }
-  .stat-box strong { display: block; font-size: 1.15rem; margin-top: 3px; color: #7dd3fc; }
-
-  .stage-overlay {
-    margin-top: 12px;
-    background: #081224;
-    border: 2px solid var(--accent);
-    border-radius: 14px;
-    padding: 14px;
-  }
-  .stage-banner {
-    padding: 8px 12px;
-    border-radius: 8px;
-    background: #172554;
-    border: 1px solid #38bdf8;
-    font-size: 0.88rem;
-    margin-bottom: 10px;
-  }
-  .chop-track {
-    position: relative;
-    height: 36px;
-    background: #1e293b;
-    border-radius: 999px;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    margin: 12px 0;
-  }
-  .crit-zone {
-    position: absolute;
-    top: 0; bottom: 0;
-    left: 38%; width: 24%;
-    background: rgba(34, 197, 94, 0.35);
-    border-left: 2px solid #4ade80;
-    border-right: 2px solid #4ade80;
-  }
-  .strike-cursor {
-    position: absolute;
-    top: -3px; bottom: -3px;
-    width: 10px;
-    background: #facc15;
-    border-radius: 4px;
-    box-shadow: 0 0 10px #facc15;
-  }
-  .coconut-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin: 12px 0;
-  }
-  .coconut-slot {
-    height: 82px;
-    border-radius: 12px;
-    background: #132238;
-    border: 1px solid var(--border);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: 1.6rem;
-    cursor: pointer;
-    user-select: none;
-  }
-  .coconut-slot small { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
-
-  .gostop-felt-board {
-    background: radial-gradient(circle at center, #14532d 0%, #052e16 100%);
-    border: 2px solid #22c55e;
-    border-radius: 16px;
-    padding: 14px;
-    margin-bottom: 12px;
-    box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
-  }
-  .gostop-board-title {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: #bbf7d0;
-    margin-bottom: 8px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .stock-pill {
-    padding: 3px 10px;
-    border-radius: 999px;
-    background: rgba(15, 23, 42, 0.75);
-    border: 1px solid #86efac;
-    color: #fef08a;
-    font-size: 0.76rem;
-  }
-  .hwatu-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 10px;
-    margin: 8px 0;
-    align-items: flex-end;
-  }
-  .hwatu-svg-card {
-    width: 92px;
-    border-radius: 12px;
-    background: #fffbeb;
-    border: 2px solid #92400e;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
-    padding: 5px;
-    cursor: pointer;
-    user-select: none;
-    transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
-    position: relative;
-  }
-  .hwatu-svg-card.floor-card {
-    width: 84px;
-    cursor: default;
-  }
-  .hwatu-svg-card.floor-match {
-    border-color: #4ade80;
-    box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.55), 0 8px 18px rgba(0, 0, 0, 0.45);
-    transform: translateY(-4px);
-  }
-  .hwatu-svg-card.playable:hover {
-    transform: translateY(-6px);
-    border-color: #facc15;
-    box-shadow: 0 10px 20px rgba(250, 204, 21, 0.25);
-  }
-  .hwatu-svg-card.tier-광 { border-color: #dc2626; background: linear-gradient(180deg, #fffbeb 0%, #fef2f2 100%); }
-  .hwatu-svg-card.tier-열끗 { border-color: #7e22ce; background: linear-gradient(180deg, #fffbeb 0%, #faf5ff 100%); }
-  .hwatu-svg-card.tier-띠 { border-color: #0284c7; background: linear-gradient(180deg, #fffbeb 0%, #f0f9ff 100%); }
-  .hwatu-svg-card.tier-피 { border-color: #475569; background: linear-gradient(180deg, #fffbeb 0%, #f8fafc 100%); }
-  .hwatu-svg-card svg {
-    width: 100%;
-    height: 112px;
-    display: block;
-    border-radius: 8px;
-  }
-  .hwatu-svg-card.floor-card svg {
-    height: 100px;
-  }
-  .hwatu-footer {
-    margin-top: 4px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 4px;
-    font-size: 0.72rem;
-    color: #1e293b;
-    font-weight: 700;
-  }
-  .hwatu-tier-tag {
-    padding: 1px 6px;
-    border-radius: 999px;
-    font-size: 0.66rem;
-    font-weight: 800;
-  }
-  .tier-tag-광 { background: #fee2e2; color: #b91c1c; }
-  .tier-tag-열끗 { background: #f3e8ff; color: #6b21a8; }
-  .tier-tag-띠 { background: #e0f2fe; color: #0369a1; }
-  .tier-tag-피 { background: #e2e8f0; color: #334155; }
-
-  .captured-mini-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 6px;
-  }
-  .captured-mini-card {
-    width: 58px;
-    background: #fffbeb;
-    border: 1.5px solid #78350f;
-    border-radius: 8px;
-    padding: 3px;
-    text-align: center;
-  }
-  .captured-mini-card svg {
-    width: 100%;
-    height: 68px;
-    display: block;
-    border-radius: 5px;
-  }
-  .captured-mini-card span {
-    display: block;
-    font-size: 0.65rem;
-    font-weight: 700;
-    color: #1e293b;
-    margin-top: 2px;
-  }
-
-  .card-flip-board {
-    display: grid;
-    gap: 6px;
-    margin: 10px 0;
-    max-width: 100%;
-  }
-  .card-flip-board.size-4 {
-    grid-template-columns: repeat(4, minmax(60px, 1fr));
-    max-width: 340px;
-  }
-  .card-flip-board.size-8 {
-    grid-template-columns: repeat(8, minmax(36px, 1fr));
-    max-width: 560px;
-    gap: 5px;
-  }
-  .card-flip-board.size-16 {
-    grid-template-columns: repeat(16, minmax(22px, 1fr));
-    max-width: 820px;
-    gap: 3px;
-  }
-  .flip-btn {
-    padding: 2px;
-    border-radius: 8px;
-    height: 60px;
-    font-size: 1.45rem;
-    background: #1e3a8a;
-    border: 1px solid #60a5fa;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .card-flip-board.size-8 .flip-btn {
-    height: 44px;
-    font-size: 1.05rem;
-    border-radius: 6px;
-  }
-  .card-flip-board.size-16 .flip-btn {
-    height: 30px;
-    font-size: 0.78rem;
-    border-radius: 4px;
-    padding: 0;
-  }
-  .flip-btn.revealed { background: #0f172a; border-color: #22c55e; }
-  .flip-btn.matched { background: #052e16; border-color: #4ade80; opacity: 0.85; }
-
-  .modal-backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(2, 6, 23, 0.78);
-    display: none;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 50;
-  }
-  .modal-backdrop.open { display: flex; }
-  .modal-box {
-    width: 100%;
-    max-width: 480px;
-    background: var(--panel);
-    border: 1px solid var(--accent);
-    border-radius: 16px;
-    padding: 18px;
-  }
-  .hidden { display: none !important; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Party Royal - 실시간 멀티플레이 파티 게임</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="firebase-config.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; background: #0b1020; color: #f8fafc; overflow-x: hidden; }
+    canvas { display: block; width: 100%; height: 100%; border-radius: 1rem; }
+    .tab-btn { transition: all 0.2s ease; }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(99, 102, 241, 0.35);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      backdrop-filter: blur(12px);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.3); }
+      50% { box-shadow: 0 0 24px rgba(168, 85, 247, 0.55); }
+    }
+    .glow-badge { animation: pulseGlow 2.4s infinite; }
+    body { background: radial-gradient(ellipse at 50% 0%,#26376b 0%,#101a35 38%,#070b18 85%) !important; }
+    .glass-card { background:linear-gradient(145deg,rgba(32,49,85,.94),rgba(9,17,37,.96)); box-shadow:0 12px 38px #0006,inset 0 1px 0 #ffffff19; border-color:#7797dd38; }
+    button { transition: transform .12s,filter .12s; } button:hover {filter:brightness(1.15);} button:active{transform:scale(.96);} canvas {box-shadow:inset 0 0 30px #0006;}
+  </style>
 </head>
-<body>
-<div class="app">
-  <header class="topbar">
-    <div class="brand">
-      <h1>🎮 KCM 파티 아케이드</h1>
-      <p>9가지 미니게임 · 무인도 3종 미니스테이지 · 더미 뒤집기 SVG 고스톱</p>
+<body class="min-h-screen bg-slate-950 text-slate-100">
+  <!-- 상단 네비게이션 및 방 코드 동기화 바 -->
+  <header class="sticky top-0 z-40 glass-card border-b border-slate-800 px-3 py-3 sm:px-6">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-xl shadow-lg">👑</div>
+        <div>
+          <h1 class="text-base sm:text-lg font-black tracking-tight bg-gradient-to-r from-sky-300 via-indigo-300 to-pink-300 bg-clip-text text-transparent">
+            SKY PARTY ROYAL 3D
+          </h1>
+          <p class="text-[11px] text-slate-400">방 코드로 같은 화면 실시간 파티 플레이</p>
+        </div>
+      </div>
+
+      <!-- 방 코드 및 연결 상태 -->
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="syncStatusBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 glow-badge">
+          ● 로컬 모드 (Firebase 설정 필요)
+        </span>
+        <div class="flex items-center bg-slate-900 border border-slate-700 rounded-xl overflow-hidden">
+          <span class="px-2.5 text-xs text-slate-400 font-semibold">방코드</span>
+          <input id="roomCodeInput" type="text" maxlength="10" value="ROYAL01"
+            class="w-24 sm:w-28 bg-transparent px-2 py-1.5 text-sm font-extrabold uppercase text-amber-300 focus:outline-none" />
+          <button id="joinRoomBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
+            입장/동기화
+          </button>
+        </div>
+        <button id="copyRoomBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-semibold">
+          📋 코드복사
+        </button>
+      </div>
     </div>
-    <div class="conn-badge">
-      <span id="connDot" class="dot"></span>
-      <span id="connText">대기 중</span>
-    </div>
+
+    <!-- 게임 탭 메뉴 -->
+    <nav class="max-w-7xl mx-auto mt-3 flex items-center gap-1.5 overflow-x-auto pb-1">
+      <button data-tab="lobby" class="tab-btn active px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">🏠 로비 & 채팅</button>
+      <button data-tab="marble" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">🎲 모두의마블</button>
+      <button data-tab="puzzle" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">⚡ 액션퍼즐</button>
+      <button data-tab="racing" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">🏎️ 스카이 레이싱</button>
+      <button data-tab="arcade" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">🕹️ 미니 아케이드</button>
+      <button data-tab="rummikub" class="tab-btn px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap bg-slate-800/80 text-slate-300">🀄 루미큐브</button>
+      <button data-tab="catch" class="tab-btn px-3 py-2 rounded-xl bg-slate-800 text-sm font-bold">🎨 캐치마인드</button>
+    <button data-tab="royal" class="tab-btn px-3 py-2 rounded-xl bg-amber-600 text-sm font-bold whitespace-nowrap">🏆 PARTY ROYAL 대전</button></nav>
   </header>
 
-  <section id="lobbyCard" class="card">
-    <div class="row" style="justify-content: space-between;">
-      <div class="row">
-        <input id="nickInput" type="text" placeholder="닉네임 입력" maxlength="12" value="플레이어1" style="width:140px;" />
-        <button id="btnCreateRoom" class="btn-primary">새 방 만들기</button>
-        <input id="roomCodeInput" type="text" placeholder="방 코드 (예: KCM123)" maxlength="10" style="width:150px; text-transform:uppercase;" />
-        <button id="btnJoinRoom" class="btn-green">코드로 방 참여</button>
-      </div>
-      <div class="row">
-        <button id="btnSoloIsland" class="btn-amber">🏝️ 방 참여 없이 무인도 혼자 입장하기</button>
-        <button id="btnLeaveRoom" class="btn-ghost hidden">방 나가기</button>
-      </div>
-    </div>
-
-    <div id="roomInfoBar" class="row hidden" style="margin-top:12px; justify-content:space-between; background:#0b1120; padding:10px 12px; border-radius:10px; border:1px solid var(--border);">
-      <div class="row">
-        <strong>방 코드: <span id="activeRoomCode" style="color:#38bdf8; letter-spacing:1px;">-</span></strong>
-        <button id="btnCopyRoom" class="btn-ghost" style="padding:5px 10px; font-size:0.8rem;">코드 복사</button>
-        <span id="hostBadge" style="font-size:0.82rem; color:#fde047;"></span>
-      </div>
-      <div class="row">
-        <button id="btnAddBot" class="btn-ghost" style="padding:5px 10px; font-size:0.8rem;">+ AI 봇 추가</button>
-        <button id="btnOpenRanking" class="btn-purple" style="padding:5px 10px; font-size:0.8rem;">🏆 순위표</button>
-      </div>
-    </div>
-
-    <div style="margin-top:12px;">
-      <div class="row" style="justify-content:space-between;">
-        <span style="font-size:0.88rem; font-weight:700;">게임 모드 선택 <span id="hostLockNote" style="color:var(--warn); font-weight:500;"></span></span>
-        <button id="btnStartGame" class="btn-green">▶ 게임 시작</button>
-      </div>
-      <div id="modeGrid" class="mode-grid"></div>
-    </div>
-  </section>
-
-  <section id="roomStage" class="card hidden">
-    <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-      <div id="playersBar" class="players-bar"></div>
-      <div class="row">
-        <span style="font-size:0.85rem; color:var(--muted);">공용 자금:</span>
-        <strong id="sharedMoneyLabel" style="color:#4ade80;">10,000원</strong>
-      </div>
-    </div>
-
-    <div id="gameViewport"></div>
-
-    <div class="grid-2" style="margin-top:14px;">
-      <div>
-        <div style="font-size:0.85rem; font-weight:700; margin-bottom:6px;">💬 실시간 채팅 & 판 진행 로그</div>
-        <div id="logBox" class="log-box"></div>
-        <div class="row" style="margin-top:8px;">
-          <input id="chatInput" type="text" placeholder="메시지 또는 정답 입력..." style="flex:1;" />
-          <button id="btnSendChat" class="btn-primary">전송</button>
-        </div>
-      </div>
-      <div>
-        <div style="font-size:0.85rem; font-weight:700; margin-bottom:6px;">📊 현재 점수판</div>
-        <div id="scoreList" class="log-box" style="height:192px;"></div>
-      </div>
-    </div>
-  </section>
-</div>
-
-<div id="rankingModal" class="modal-backdrop">
-  <div class="modal-box">
-    <div class="row" style="justify-content:space-between;">
-      <h3 style="margin:0;">🏆 현재 랭킹</h3>
-      <button id="btnCloseRanking" class="btn-ghost">닫기</button>
-    </div>
-    <div id="rankingBody" style="margin-top:12px;"></div>
-  </div>
-</div>
-
-<script>
-(() => {
-  const GAME_CONFIG = {
-    defaultMoney: 10000,
-    turnSeconds: {
-      wordchain: 15,
-      hunmin: 18,
-      catchmind: 45,
-      cardflip: 35,
-      emojiquiz: 15,
-      liar: 25,
-      chosung: 15,
-      island: 40,
-      gostop: 25
-    },
-    cardFlipSeconds: {
-      4: 35,
-      8: 65,
-      16: 120
-    },
-    marketPrices: {
-      wood: 250,
-      fish: 400,
-      coconut: 350
-    }
-  };
-
-  const MODES = [
-    { id: 'wordchain', name: '끝말잇기', desc: '턴제·타임어택 · 3콤보 보너스' },
-    { id: 'hunmin', name: '훈민정음', desc: '초성 2글자 턴제 · 타임어택' },
-    { id: 'catchmind', name: '캐치마인드', desc: '컬러 팔레트 · 선 연결 · 삡삡이/빱빱이' },
-    { id: 'cardflip', name: '같은 그림찾기', desc: '4×4 / 8×8 / 16×16 턴제·타임어택' },
-    { id: 'emojiquiz', name: '이모지 맞추기', desc: '이모지 조합 퀴즈 · 타임어택' },
-    { id: 'liar', name: '라이어 게임', desc: '둥근 의자 턴제 발언 · 추리 투표' },
-    { id: 'chosung', name: '초성 퀴즈 배틀', desc: '대확장 초성 문제 · 타임어택' },
-    { id: 'island', name: '무인도 생존', desc: '낚시/나무/코코넛 미니스테이지 · 판매·고스톱' },
-    { id: 'gostop', name: '고스톱 배틀', desc: '바닥패·더미뒤집기 · SVG 화투 · GO' }
-  ];
-
-  const CHOSUNG_LIST = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
-  function getChosung(str) {
-    let out = '';
-    for (const ch of str) {
-      const code = ch.charCodeAt(0) - 0xac00;
-      if (code >= 0 && code < 11172) {
-        out += CHOSUNG_LIST[Math.floor(code / 588)];
-      }
-    }
-    return out;
-  }
-
-  const BASE_ICONS = [
-    '🐱','🐶','🦊','🐼','🦁','🐸','🐙','🍕','🍔','🍟','🌮','🍣','🍩','🍦','🍓','🍉',
-    '🍎','🍌','🍇','🍒','🥝','🍍','🥑','🥕','🌽','🥦','🥨','🥐','🥞','🧇','🧀','🥩',
-    '🍗','🍤','🍙','🍡','🍧','🍨','🍰','🧁','🍭','🍬','🍫','🍿','☕','🍵','🧋','🥤',
-    '⚽','🏀','🏈','⚾','🎾','🏐','🎱','🏓','🏸','🥊','🎯','🎲','🎮','🕹️','🎸','🎹',
-    '🎺','🎻','🥁','🎬','🎨','🎭','🎤','🎧','📱','💻','⌚','📷','🔦','💡','🔋','🔑',
-    '🔒','🔨','🪓','🧲','🧭','⏰','⌛','🎈','🎉','🎊','🎁','🎀','🏆','🥇','🥈','🥉',
-    '🌸','🌺','🌻','🌹','🌷','🌱','🌲','🌳','🌴','🌵','🍀','🍁','🍂','🍄','🐚','🌊',
-    '🔥','💧','❄️','⚡','☀️','🌙','⭐','🌟','💫','🌈','☁️','🌪️','🛸','🚀','⚓','⛱️'
-  ];
-
-  function buildCardDeck(gridSize) {
-    const totalCards = gridSize * gridSize;
-    const pairCount = totalCards / 2;
-    const symbols = [];
-    for (let i = 0; i < pairCount; i++) {
-      const base = BASE_ICONS[i % BASE_ICONS.length];
-      const lap = Math.floor(i / BASE_ICONS.length);
-      symbols.push(lap === 0 ? base : `${base}${lap + 1}`);
-    }
-    return [...symbols, ...symbols]
-      .map((icon, idx) => ({ id: idx, icon }))
-      .sort(() => Math.random() - 0.5);
-  }
-
-  const HUNMIN_PROMPTS = ['ㄱㅅ','ㅅㅋ','ㅂㅋ','ㅎㄹ','ㅁㅋ','ㅊㅋ','ㄴㅁ','ㅍㅈ','ㅇㄹ','ㅂㅅ','ㄷㄹ','ㄱㅁ','ㅅㄷ','ㅎㄱ','ㅋㅍ','ㅈㅁ','ㅌㅅ','ㅍㄹ','ㅇㅎ','ㅁㄷ'];
-
-  const CATCHMIND_PROMPTS = [
-    { cat: '고양이', word: '삡삡이' },
-    { cat: '고양이', word: '빱빱이' },
-    { cat: '고양이', word: '꾹꾹이' },
-    { cat: '고양이', word: '캣타워' },
-    { cat: '음식', word: '떡볶이' },
-    { cat: '음식', word: '치킨' },
-    { cat: '음식', word: '붕어빵' },
-    { cat: '음식', word: '탕후루' },
-    { cat: '음식', word: '김치찌개' },
-    { cat: '음식', word: '아이스크림' },
-    { cat: '음식', word: '타코야끼' },
-    { cat: '음식', word: '소금빵' },
-    { cat: '동물', word: '펭귄' },
-    { cat: '동물', word: '코끼리' },
-    { cat: '동물', word: '문어' },
-    { cat: '동물', word: '카피바라' },
-    { cat: '동물', word: '기린' },
-    { cat: '동물', word: '부엉이' },
-    { cat: '일상·장소', word: '캠핑' },
-    { cat: '일상·장소', word: '놀이공원' },
-    { cat: '일상·장소', word: '신호등' },
-    { cat: '일상·장소', word: '우산' },
-    { cat: '행동·상황', word: '새치기' },
-    { cat: '행동·상황', word: '줄다리기' },
-    { cat: '행동·상황', word: '밤샘' },
-    { cat: '행동·상황', word: '재채기' }
-  ];
-
-  const CHOSUNG_POOL = [
-    { q: 'ㄱㅁㅅ', a: '김명수', hint: '인물/이름' },
-    { q: 'ㅂㅇㄱ', a: '방위각', hint: '측량/방향' },
-    { q: 'ㅎㅊㅈㅂ', a: '하천정비', hint: '치수/토목' },
-    { q: 'ㅈㅁㅈㄷ', a: '정밀진단', hint: '안전점검' },
-    { q: 'ㅊㅋㄹ', a: '초콜릿', hint: '달콤한 간식' },
-    { q: 'ㄴㅊㄱㅇ', a: '눈치게임', hint: '파티 게임' },
-    { q: 'ㅁㅇㄷ', a: '무인도', hint: '사람이 없는 섬' },
-    { q: 'ㄱㅅㅌ', a: '고스톱', hint: '화투 놀이' },
-    { q: 'ㅋㅋㄴ', a: '코코넛', hint: '열대 과일' },
-    { q: 'ㅎㄴㅁ', a: '하늘말', hint: '순우리말' },
-    { q: 'ㅅㅎㅈ', a: '신혼집', hint: '새 출발 공간' },
-    { q: 'ㅃㅃㅇ', a: '빱빱이', hint: '귀여운 고양이' },
-    { q: 'ㅆㅆㅇ', a: '삡삡이', hint: '고양이 친구' },
-    { q: 'ㅈㅂㅇㅁ', a: '장바구니', hint: '쇼핑 필수템' },
-    { q: 'ㄷㄹㅇㅂ', a: '드라이브', hint: '차 타고 바람 쐬기' },
-    { q: 'ㅂㅅㄱㄹ', a: '별사탕', hint: '반짝이는 사탕' },
-    { q: 'ㅋㅍㅇㅌ', a: '커피포트', hint: '물 끓이는 기구' },
-    { q: 'ㅇㅎㄱㅅ', a: '은하계수', hint: '우주/밤하늘' },
-    { q: 'ㄱㅁㅈ', a: '고구마전', hint: '부침개' },
-    { q: 'ㅅㅈㄱ', a: '설거지', hint: '식사 후 집안일' },
-    { q: 'ㅎㄱㅇㅎ', a: '휴가여행', hint: '떠나는 설렘' },
-    { q: 'ㅍㅌㄱㅇ', a: '파티게임', hint: '여럿이 즐기는 놀이' }
-  ];
-
-  const EMOJI_POOL = [
-    { e: '🔥🍗🍺', a: '치맥', hint: '야식 조합' },
-    { e: '🏝️🥥🎣', a: '무인도생존', hint: '섬에서 살아남기' },
-    { e: '🐱🐟🧶', a: '고양이', hint: '야옹' },
-    { e: '🌧️☔☕', a: '비오는날커피', hint: '창밖을 보며' },
-    { e: '💍🏠💐', a: '신혼집', hint: '새 보금자리' },
-    { e: '🎨🖌️❓', a: '캐치마인드', hint: '그림 맞추기' },
-    { e: '🃏💸🔥', a: '고스톱', hint: '고와 스톱' },
-    { e: '🌙💻😵', a: '밤샘', hint: '해가 뜰 때까지' },
-    { e: '⛺🔥🥩', a: '캠핑', hint: '야외 바비큐' },
-    { e: '🎢🎡🍿', a: '놀이공원', hint: '회전목마와 팝콘' },
-    { e: '⏰🏃💨', a: '지각', hint: '늦잠 잤을 때' },
-    { e: '🎤🎶👏', a: '노래방', hint: '마이크 잡기' }
-  ];
-
-  const LIAR_TOPICS = [
-    { cat: '음식', word: '라면' },
-    { cat: '음식', word: '떡볶이' },
-    { cat: '음식', word: '피자' },
-    { cat: '동물', word: '고양이' },
-    { cat: '동물', word: '강아지' },
-    { cat: '동물', word: '펭귄' },
-    { cat: '장소', word: '한강공원' },
-    { cat: '장소', word: '노래방' },
-    { cat: '장소', word: '도서관' },
-    { cat: '물건', word: '우산' },
-    { cat: '물건', word: '이어폰' },
-    { cat: '물건', word: '텀블러' }
-  ];
-
-  const state = {
-    myId: 'u_' + Math.random().toString(36).slice(2, 8),
-    myName: '플레이어1',
-    roomCode: '',
-    isHost: true,
-    soloIsland: false,
-    mode: 'wordchain',
-    players: [],
-    scores: {},
-    sharedMoney: GAME_CONFIG.defaultMoney,
-    turnIndex: 0,
-    timeLeft: 15,
-    round: 1,
-    activeGame: false,
-    logs: [],
-    wordchain: { used: [], lastWord: '', combo: 0 },
-    hunmin: { prompt: 'ㄱㅅ', used: [] },
-    catchmind: { drawerId: '', prompt: CATCHMIND_PROMPTS[0], strokes: [], guessed: false },
-    cardflip: { size: 4, cards: [], flipped: [], matched: [] },
-    emojiquiz: { index: 0, solved: false },
-    liar: { topic: LIAR_TOPICS[0], liarId: '', phase: 'hint', hints: {}, votes: {}, revealed: false },
-    chosung: { index: 0, solved: false },
-    island: {
-      weather: '☀️ 맑음',
-      wood: 2,
-      fish: 1,
-      coconut: 1,
-      miniStage: null
-    },
-    gostop: {
-      stake: 1000,
-      goCount: 0,
-      turnId: '',
-      floor: [],
-      stock: [],
-      hands: {},
-      captured: {},
-      shaken: {},
-      bankruptCount: {}
-    }
-  };
-
-  let peer = null;
-  const conns = new Map();
-  let tickTimer = null;
-  let hoveredHandMonth = null;
-
-  const miniLocal = {
-    fish: { bite: false, reel: 0, caughtCount: 0, msg: '찌를 던지고 입질(!)이 오면 위로 드래그하거나 당기세요!' },
-    wood: { pos: 10, dir: 1, choppedCount: 0, critCount: 0, msg: '노란 바가 초록 크리티컬 존에 올 때 클릭 또는 Space!' },
-    coconut: { slots: [], harvestedCount: 0, msg: '잘 익은 코코넛(🥥, 🥥✨)을 누르고 벌레(🐛)는 피하세요!' },
-    dragStartY: null
-  };
-
-  const brush = {
-    color: '#0f172a',
-    size: 4,
-    eraser: false,
-    drawing: false,
-    currentStroke: null
-  };
-
-  const $ = (id) => document.getElementById(id);
-
-  function nowStr() {
-    const d = new Date();
-    return d.toTimeString().slice(0, 8);
-  }
-
-  function addLog(text) {
-    state.logs.push({ t: nowStr(), text });
-    if (state.logs.length > 80) state.logs.shift();
-    renderLogs();
-  }
-
-  function setConnStatus(status, label) {
-    const dot = $('connDot');
-    dot.className = 'dot ' + (status === 'ok' ? 'ok' : status === 'err' ? 'err' : '');
-    $('connText').textContent = label;
-  }
-
-  function ensurePlayer(id, name, isBot = false) {
-    if (!state.players.some(p => p.id === id)) {
-      state.players.push({ id, name, isBot });
-    } else {
-      const p = state.players.find(x => x.id === id);
-      if (name) p.name = name;
-    }
-    if (typeof state.scores[id] !== 'number') state.scores[id] = 0;
-    if (typeof state.gostop.bankruptCount[id] !== 'number') state.gostop.bankruptCount[id] = 0;
-  }
-
-  function getCurrentTurnPlayer() {
-    if (!state.players.length) return null;
-    return state.players[state.turnIndex % state.players.length];
-  }
-
-  function isMyTurn() {
-    const cur = getCurrentTurnPlayer();
-    return cur && cur.id === state.myId;
-  }
-
-  function getTurnSecondsForCurrentState() {
-    if (state.mode === 'cardflip') {
-      return GAME_CONFIG.cardFlipSeconds[state.cardflip.size] || 35;
-    }
-    return GAME_CONFIG.turnSeconds[state.mode] || 20;
-  }
-
-  function broadcast(payload) {
-    const raw = JSON.stringify(payload);
-    conns.forEach((c) => {
-      if (c && c.open) c.send(raw);
-    });
-  }
-
-  function syncStateToPeers() {
-    if (!state.isHost) return;
-    broadcast({ type: 'SYNC_STATE', state });
-  }
-
-  function handleIncomingData(fromId, raw) {
-    let msg;
-    try {
-      msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    } catch { return; }
-
-    if (msg.type === 'SYNC_STATE') {
-      const keepMini = state.island.miniStage;
-      const prevStrokesLen = state.catchmind.strokes.length;
-      Object.assign(state, msg.state);
-      if (keepMini) state.island.miniStage = keepMini;
-      renderAll();
-      if (state.mode === 'catchmind' && state.catchmind.strokes.length !== prevStrokesLen) {
-        redrawCatchmindCanvas();
-      }
-      return;
-    }
-
-    if (msg.type === 'CHAT') {
-      addLog(`[${msg.sender}] ${msg.text}`);
-      if (state.isHost && state.activeGame) {
-        evaluateChatAnswer(msg.senderId, msg.sender, msg.text);
-      }
-      return;
-    }
-
-    if (msg.type === 'DRAW_STROKE') {
-      state.catchmind.strokes.push(msg.stroke);
-      if (state.mode === 'catchmind') appendStrokeToCanvas(msg.stroke);
-      if (state.isHost) broadcast(msg);
-      return;
-    }
-
-    if (msg.type === 'CLEAR_CANVAS') {
-      state.catchmind.strokes = [];
-      if (state.mode === 'catchmind') redrawCatchmindCanvas();
-      if (state.isHost) broadcast(msg);
-      return;
-    }
-
-    if (!state.isHost) return;
-
-    if (msg.type === 'HELLO') {
-      ensurePlayer(msg.playerId, msg.playerName, false);
-      addLog(`👋 ${msg.playerName} 님이 입장했습니다.`);
-      syncStateToPeers();
-      renderAll();
-    } else if (msg.type === 'ACTION_WORDCHAIN') {
-      handleWordchainSubmit(msg.playerId, msg.word);
-    } else if (msg.type === 'ACTION_HUNMIN') {
-      handleHunminSubmit(msg.playerId, msg.word);
-    } else if (msg.type === 'ACTION_CARDFLIP') {
-      handleCardFlip(msg.playerId, msg.index);
-    } else if (msg.type === 'ACTION_CARDFLIP_SIZE') {
-      handleCardFlipSizeChange(msg.playerId, msg.size);
-    } else if (msg.type === 'ACTION_LIAR_HINT') {
-      state.liar.hints[msg.playerId] = msg.hint;
-      addLog(`🕵️ ${getPlayerName(msg.playerId)} 힌트: "${msg.hint}"`);
-      advanceTurn();
-    } else if (msg.type === 'ACTION_LIAR_VOTE') {
-      state.liar.votes[msg.playerId] = msg.targetId;
-      addLog(`🗳️ ${getPlayerName(msg.playerId)} 투표 완료`);
-      if (Object.keys(state.liar.votes).length >= state.players.length) {
-        resolveLiarVote();
-      } else {
-        syncStateToPeers();
-        renderAll();
-      }
-    } else if (msg.type === 'ACTION_ISLAND_GATHER') {
-      applyIslandGather(msg.playerId, msg.resource, msg.amount, msg.label);
-    } else if (msg.type === 'ACTION_ISLAND_SELL') {
-      applyIslandSell(msg.playerId);
-    } else if (msg.type === 'ACTION_GOSTOP_PLAY') {
-      handleGostopPlay(msg.playerId, msg.cardId);
-    } else if (msg.type === 'ACTION_GOSTOP_SHAKE') {
-      handleGostopShake(msg.playerId);
-    } else if (msg.type === 'ACTION_GOSTOP_GO_STOP') {
-      handleGostopGoStop(msg.playerId, msg.choice);
-    }
-  }
-
-  function getPlayerName(id) {
-    return (state.players.find(p => p.id === id) || {}).name || id;
-  }
-
-  function setupPeerAsHost(code) {
-    if (peer) peer.destroy();
-    state.roomCode = code;
-    state.isHost = true;
-    state.soloIsland = false;
-    setConnStatus('', `방 개설 중 (${code})...`);
-    peer = new Peer('KCM_' + code);
-
-    peer.on('open', () => {
-      setConnStatus('ok', `방장 연결됨 · ${code}`);
-      ensurePlayer(state.myId, state.myName, false);
-      addLog(`🏠 방 [${code}] 생성 완료! 친구에게 코드를 공유하세요.`);
-      syncStateToPeers();
-      renderAll();
-    });
-
-    peer.on('connection', (conn) => {
-      conns.set(conn.peer, conn);
-      conn.on('data', (d) => handleIncomingData(conn.peer, d));
-      conn.on('close', () => conns.delete(conn.peer));
-      conn.on('open', () => {
-        conn.send(JSON.stringify({ type: 'SYNC_STATE', state }));
-      });
-    });
-
-    peer.on('error', (err) => {
-      console.warn(err);
-      setConnStatus('err', `오프라인/샌드박스 모드 (${code})`);
-      ensurePlayer(state.myId, state.myName, false);
-      addLog(`ℹ️ 네트워크 제한으로 로컬/샌드박스 방 [${code}]으로 동작합니다.`);
-      renderAll();
-    });
-  }
-
-  function setupPeerAsGuest(code) {
-    if (peer) peer.destroy();
-    state.roomCode = code;
-    state.isHost = false;
-    state.soloIsland = false;
-    setConnStatus('', `방 [${code}] 접속 중...`);
-    peer = new Peer();
-
-    peer.on('open', () => {
-      const conn = peer.connect('KCM_' + code);
-      conns.set(conn.peer, conn);
-      conn.on('open', () => {
-        setConnStatus('ok', `참여 중 · ${code}`);
-        conn.send(JSON.stringify({ type: 'HELLO', playerId: state.myId, playerName: state.myName }));
-      });
-      conn.on('data', (d) => handleIncomingData(conn.peer, d));
-      conn.on('close', () => setConnStatus('err', '연결 종료됨'));
-    });
-
-    peer.on('error', () => {
-      setConnStatus('err', '방 연결 실패 (코드 확인 필요)');
-      addLog(`⚠️ 방 [${code}] 연결에 실패했습니다. 호스트 방 코드와 주소를 확인하세요.`);
-    });
-  }
-
-  function enterSoloIsland() {
-    state.soloIsland = true;
-    state.isHost = true;
-    state.roomCode = 'SOLO';
-    state.players = [{ id: state.myId, name: state.myName, isBot: false }];
-    state.scores[state.myId] = state.scores[state.myId] || 0;
-    state.mode = 'island';
-    state.activeGame = true;
-    state.island.miniStage = null;
-    setConnStatus('ok', '무인도 솔로 입장');
-    addLog('🏝️ 방 참여 없이 무인도에 혼자 입장했습니다! 채집·판매·고스톱 전환이 가능합니다.');
-    renderAll();
-  }
-
-  function startGame() {
-    if (!state.isHost && !state.soloIsland) {
-      addLog('⚠️ 방장만 게임을 시작할 수 있습니다.');
-      return;
-    }
-    ensurePlayer(state.myId, state.myName, false);
-    if (state.players.length === 1 && state.mode !== 'island') {
-      ensurePlayer('bot_1', '봇_알파', true);
-    }
-    state.activeGame = true;
-    state.turnIndex = 0;
-    initModeState(state.mode);
-    state.timeLeft = getTurnSecondsForCurrentState();
-    addLog(`🚀 [${MODES.find(m => m.id === state.mode)?.name}] 라운드 ${state.round} 시작!`);
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function initModeState(mode) {
-    if (mode === 'wordchain') {
-      const starters = ['사과', '바다', '코끼리', '하늘', '기차', '별빛', '고양이'];
-      const first = starters[Math.floor(Math.random() * starters.length)];
-      state.wordchain = { used: [first], lastWord: first, combo: 0 };
-    } else if (mode === 'hunmin') {
-      const p = HUNMIN_PROMPTS[Math.floor(Math.random() * HUNMIN_PROMPTS.length)];
-      state.hunmin = { prompt: p, used: [] };
-    } else if (mode === 'catchmind') {
-      const drawer = state.players[state.turnIndex % state.players.length];
-      const prompt = CATCHMIND_PROMPTS[Math.floor(Math.random() * CATCHMIND_PROMPTS.length)];
-      state.catchmind = { drawerId: drawer.id, prompt, strokes: [], guessed: false };
-    } else if (mode === 'cardflip') {
-      const sz = [4, 8, 16].includes(state.cardflip.size) ? state.cardflip.size : 4;
-      state.cardflip = { size: sz, cards: buildCardDeck(sz), flipped: [], matched: [] };
-    } else if (mode === 'emojiquiz') {
-      state.emojiquiz = { index: Math.floor(Math.random() * EMOJI_POOL.length), solved: false };
-    } else if (mode === 'liar') {
-      const topic = LIAR_TOPICS[Math.floor(Math.random() * LIAR_TOPICS.length)];
-      const liar = state.players[Math.floor(Math.random() * state.players.length)];
-      state.liar = { topic, liarId: liar.id, phase: 'hint', hints: {}, votes: {}, revealed: false };
-    } else if (mode === 'chosung') {
-      state.chosung = { index: Math.floor(Math.random() * CHOSUNG_POOL.length), solved: false };
-    } else if (mode === 'island') {
-      const weathers = ['☀️ 맑음 (채집 +1 보너스)', '🌊 잔잔한 파도 (낚시 유리)', '🌴 산들바람 (코코넛 풍년)', '🌧️ 소나기 (주의)'];
-      state.island.weather = weathers[Math.floor(Math.random() * weathers.length)];
-    } else if (mode === 'gostop') {
-      initGostopRound();
-    }
-  }
-
-  function advanceTurn(reason = '') {
-    if (!state.isHost) return;
-    if (reason) addLog(reason);
-    state.turnIndex = (state.turnIndex + 1) % Math.max(1, state.players.length);
-    state.timeLeft = getTurnSecondsForCurrentState();
-
-    if (state.mode === 'catchmind') {
-      const drawer = getCurrentTurnPlayer();
-      const prompt = CATCHMIND_PROMPTS[Math.floor(Math.random() * CATCHMIND_PROMPTS.length)];
-      state.catchmind = { drawerId: drawer.id, prompt, strokes: [], guessed: false };
-    } else if (state.mode === 'emojiquiz') {
-      state.emojiquiz.index = (state.emojiquiz.index + 1) % EMOJI_POOL.length;
-      state.emojiquiz.solved = false;
-    } else if (state.mode === 'chosung') {
-      state.chosung.index = (state.chosung.index + 1) % CHOSUNG_POOL.length;
-      state.chosung.solved = false;
-    } else if (state.mode === 'gostop') {
-      const cur = getCurrentTurnPlayer();
-      state.gostop.turnId = cur ? cur.id : state.myId;
-    }
-
-    hoveredHandMonth = null;
-    syncStateToPeers();
-    renderAll();
-
-    const cur = getCurrentTurnPlayer();
-    if (cur && cur.isBot && state.activeGame) {
-      setTimeout(() => runBotTurn(cur.id), 900);
-    }
-  }
-
-  function runBotTurn(botId) {
-    if (!state.isHost || !state.activeGame) return;
-    const cur = getCurrentTurnPlayer();
-    if (!cur || cur.id !== botId) return;
-
-    if (state.mode === 'wordchain') {
-      const lastChar = state.wordchain.lastWord.slice(-1);
-      const candidates = ['사과','과자','자전거','거울','얼음','음료','요리','리본','논밭','밭두렁','강아지','지우개','개나리','리듬','몸풀기'];
-      const match = candidates.find(w => w.startsWith(lastChar) && !state.wordchain.used.includes(w));
-      if (match) {
-        handleWordchainSubmit(botId, match);
-        return;
-      }
-    } else if (state.mode === 'hunmin') {
-      const p = state.hunmin.prompt;
-      const sampleMap = {
-        'ㄱㅅ': '감사','ㅅㅋ': '스키','ㅂㅋ': '바퀴','ㅎㄹ': '한라','ㅁㅋ': '마이크','ㅊㅋ': '축하',
-        'ㄴㅁ': '나무','ㅍㅈ': '편지','ㅇㄹ': '유리','ㅂㅅ': '버스','ㄷㄹ': '도로','ㄱㅁ': '고구마'
-      };
-      const ans = sampleMap[p] || (p[0] + '가' + p[1] + '나');
-      handleHunminSubmit(botId, ans);
-      return;
-    } else if (state.mode === 'liar') {
-      if (!state.liar.hints[botId]) {
-        state.liar.hints[botId] = '일상에서 자주 접하는 느낌';
-        addLog(`🕵️ ${cur.name} 힌트: "${state.liar.hints[botId]}"`);
-        advanceTurn();
-        return;
-      }
-    } else if (state.mode === 'gostop') {
-      const hand = state.gostop.hands[botId] || [];
-      if (hand.length > 0) {
-        const matchCard = hand.find(c => state.gostop.floor.some(f => f.month === c.month));
-        handleGostopPlay(botId, (matchCard || hand[0]).id);
-        return;
-      }
-    }
-    advanceTurn(`🤖 ${cur.name} 턴 패스`);
-  }
-
-  function handleWordchainSubmit(playerId, rawWord) {
-    const word = (rawWord || '').trim();
-    const cur = getCurrentTurnPlayer();
-    if (!cur || cur.id !== playerId) return;
-    if (word.length < 2) {
-      addLog(`❌ ${cur.name}: 두 글자 이상 입력하세요.`);
-      return;
-    }
-    const needStart = state.wordchain.lastWord.slice(-1);
-    if (word[0] !== needStart) {
-      addLog(`❌ ${cur.name}: '${needStart}'(으)로 시작해야 합니다! (${word})`);
-      return;
-    }
-    if (state.wordchain.used.includes(word)) {
-      addLog(`❌ ${cur.name}: 이미 나온 단어입니다! (${word})`);
-      return;
-    }
-    state.wordchain.used.push(word);
-    state.wordchain.lastWord = word;
-    state.wordchain.combo += 1;
-    const pts = 10 + (state.wordchain.combo >= 3 ? 5 : 0);
-    state.scores[playerId] = (state.scores[playerId] || 0) + pts;
-    addLog(`✅ ${cur.name}: "${word}" (+${pts}점${state.wordchain.combo >= 3 ? ' · 3콤보!' : ''})`);
-    advanceTurn();
-  }
-
-  function handleHunminSubmit(playerId, rawWord) {
-    const word = (rawWord || '').trim();
-    const cur = getCurrentTurnPlayer();
-    if (!cur || cur.id !== playerId) return;
-    if (word.length !== 2) {
-      addLog(`❌ ${cur.name}: 정확히 2글자 단어를 입력하세요.`);
-      return;
-    }
-    const cs = getChosung(word);
-    if (cs !== state.hunmin.prompt) {
-      addLog(`❌ ${cur.name}: 초성 [${state.hunmin.prompt}]과 다릅니다! ("${word}" -> ${cs})`);
-      return;
-    }
-    if (state.hunmin.used.includes(word)) {
-      addLog(`❌ ${cur.name}: 이미 사용한 단어입니다!`);
-      return;
-    }
-    state.hunmin.used.push(word);
-    state.scores[playerId] = (state.scores[playerId] || 0) + 15;
-    addLog(`🎯 ${cur.name}: "${word}" (${state.hunmin.prompt}) 정답! +15점`);
-    state.hunmin.prompt = HUNMIN_PROMPTS[Math.floor(Math.random() * HUNMIN_PROMPTS.length)];
-    advanceTurn();
-  }
-
-  function evaluateChatAnswer(senderId, senderName, text) {
-    const clean = (text || '').trim();
-    if (!clean) return;
-    if (state.mode === 'catchmind' && !state.catchmind.guessed && senderId !== state.catchmind.drawerId) {
-      if (clean === state.catchmind.prompt.word) {
-        state.catchmind.guessed = true;
-        state.scores[senderId] = (state.scores[senderId] || 0) + 20;
-        state.scores[state.catchmind.drawerId] = (state.scores[state.catchmind.drawerId] || 0) + 10;
-        addLog(`🎉 ${senderName} 님 정답! 제시어는 [${state.catchmind.prompt.word}] (+20점 / 출제자 +10점)`);
-        setTimeout(() => advanceTurn(), 900);
-      }
-    } else if (state.mode === 'chosung' && !state.chosung.solved) {
-      const item = CHOSUNG_POOL[state.chosung.index];
-      if (clean === item.a) {
-        state.chosung.solved = true;
-        state.scores[senderId] = (state.scores[senderId] || 0) + 15;
-        addLog(`⚡ ${senderName} 님 초성 퀴즈 정답! "${item.a}" (+15점)`);
-        setTimeout(() => advanceTurn(), 800);
-      }
-    } else if (state.mode === 'emojiquiz' && !state.emojiquiz.solved) {
-      const item = EMOJI_POOL[state.emojiquiz.index];
-      if (clean === item.a) {
-        state.emojiquiz.solved = true;
-        state.scores[senderId] = (state.scores[senderId] || 0) + 15;
-        addLog(`😄 ${senderName} 님 이모지 퀴즈 정답! "${item.a}" (+15점)`);
-        setTimeout(() => advanceTurn(), 800);
-      }
-    }
-  }
-
-  function handleCardFlipSizeChange(playerId, newSize) {
-    if (!state.isHost && !state.soloIsland) return;
-    const sz = [4, 8, 16].includes(Number(newSize)) ? Number(newSize) : 4;
-    state.cardflip = { size: sz, cards: buildCardDeck(sz), flipped: [], matched: [] };
-    state.timeLeft = GAME_CONFIG.cardFlipSeconds[sz] || 35;
-    addLog(`🃏 ${getPlayerName(playerId)}님이 같은 그림찾기 판 크기를 ${sz}×${sz}(${sz * sz}장)으로 변경했습니다!`);
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function handleCardFlip(playerId, index) {
-    const cur = getCurrentTurnPlayer();
-    if (!cur || cur.id !== playerId) return;
-    const cf = state.cardflip;
-    if (cf.matched.includes(index) || cf.flipped.includes(index) || cf.flipped.length >= 2) return;
-    cf.flipped.push(index);
-
-    if (cf.flipped.length === 2) {
-      const [a, b] = cf.flipped;
-      if (cf.cards[a].icon === cf.cards[b].icon) {
-        cf.matched.push(a, b);
-        cf.flipped = [];
-        const bonus = cf.size === 16 ? 20 : cf.size === 8 ? 15 : 10;
-        state.scores[playerId] = (state.scores[playerId] || 0) + bonus;
-        addLog(`🃏 ${cur.name} 짝 맞추기 성공! (${cf.cards[a].icon} +${bonus}점 · 연속 턴)`);
-        if (cf.matched.length === cf.cards.length) {
-          addLog(`🏆 ${cf.size}×${cf.size} 보드 올클리어! 새 판을 준비합니다.`);
-          state.cardflip = { size: cf.size, cards: buildCardDeck(cf.size), flipped: [], matched: [] };
-          advanceTurn();
-          return;
-        }
-        syncStateToPeers();
-        renderAll();
-      } else {
-        addLog(`❌ ${cur.name} 짝 불일치! 다음 턴으로 넘어갑니다.`);
-        syncStateToPeers();
-        renderAll();
-        setTimeout(() => {
-          state.cardflip.flipped = [];
-          advanceTurn();
-        }, 700);
-      }
-      return;
-    }
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function resolveLiarVote() {
-    const counts = {};
-    Object.values(state.liar.votes).forEach(tid => {
-      counts[tid] = (counts[tid] || 0) + 1;
-    });
-    let topId = null;
-    let topVotes = 0;
-    Object.entries(counts).forEach(([tid, cnt]) => {
-      if (cnt > topVotes) { topVotes = cnt; topId = tid; }
-    });
-    state.liar.revealed = true;
-    const liarName = getPlayerName(state.liar.liarId);
-    if (topId === state.liar.liarId) {
-      state.players.forEach(p => {
-        if (p.id !== state.liar.liarId) state.scores[p.id] = (state.scores[p.id] || 0) + 15;
-      });
-      addLog(`🎉 라이어 [${liarName}] 검거 성공! 시민들 +15점!`);
-    } else {
-      state.scores[state.liar.liarId] = (state.scores[state.liar.liarId] || 0) + 25;
-      addLog(`😈 라이어 [${liarName}] 검거 실패! 라이어 +25점!`);
-    }
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function applyIslandGather(playerId, resource, amount, label) {
-    state.island[resource] = (state.island[resource] || 0) + amount;
-    state.scores[playerId] = (state.scores[playerId] || 0) + amount * 5;
-    addLog(`🏝️ ${getPlayerName(playerId)} ${label} (+${amount})`);
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function applyIslandSell(playerId) {
-    const w = state.island.wood || 0;
-    const f = state.island.fish || 0;
-    const c = state.island.coconut || 0;
-    const earned = w * GAME_CONFIG.marketPrices.wood + f * GAME_CONFIG.marketPrices.fish + c * GAME_CONFIG.marketPrices.coconut;
-    if (earned <= 0) {
-      addLog('🛒 판매할 무인도 자원이 없습니다.');
-      return;
-    }
-    state.island.wood = 0;
-    state.island.fish = 0;
-    state.island.coconut = 0;
-    state.sharedMoney += earned;
-    state.scores[playerId] = (state.scores[playerId] || 0) + Math.floor(earned / 50);
-    addLog(`💵 ${getPlayerName(playerId)} 자원 판매 완료! +${earned.toLocaleString()}원 (공용 자금 ${state.sharedMoney.toLocaleString()}원)`);
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function openIslandMiniStage(stage) {
-    state.island.miniStage = stage;
-    if (stage === 'fish') {
-      miniLocal.fish = { bite: false, reel: 0, caughtCount: 0, msg: '입질(!)이 오면 마우스/터치를 위로 당기거나 [낚싯대 당기기]를 누르세요!' };
-      setTimeout(() => {
-        if (state.island.miniStage === 'fish') {
-          miniLocal.fish.bite = true;
-          miniLocal.fish.msg = '❗ 입질이 왔습니다! 지금 위로 당기세요!';
-          updateMiniStageUI();
-        }
-      }, 1400);
-    } else if (stage === 'wood') {
-      miniLocal.wood = { pos: 8, dir: 1, choppedCount: 0, critCount: 0, msg: '노란 바가 초록 구역(38~62%)에 있을 때 클릭 또는 Space!' };
-    } else if (stage === 'coconut') {
-      spawnCoconutSlots();
-      miniLocal.coconut.harvestedCount = 0;
-      miniLocal.coconut.msg = '잘 익은 코코넛(🥥, 🥥✨)을 따고 벌레 열매(🐛)는 피하세요!';
-    }
-    renderAll();
-  }
-
-  function spawnCoconutSlots() {
-    const pool = [
-      { kind: 'ripe', icon: '🥥', label: '잘 익음' },
-      { kind: 'gold', icon: '🥥✨', label: '황금' },
-      { kind: 'bug', icon: '🐛', label: '벌레' }
-    ];
-    miniLocal.coconut.slots = Array.from({ length: 6 }, () => {
-      const r = Math.random();
-      if (r < 0.55) return pool[0];
-      if (r < 0.78) return pool[1];
-      return pool[2];
-    });
-  }
-
-  function settleAndCloseMiniStage() {
-    const st = state.island.miniStage;
-    if (st === 'fish' && miniLocal.fish.caughtCount > 0) {
-      const cnt = miniLocal.fish.caughtCount;
-      if (state.isHost || state.soloIsland) applyIslandGather(state.myId, 'fish', cnt, `물고기 ${cnt}마리 낚기 정산`);
-      else broadcast({ type: 'ACTION_ISLAND_GATHER', playerId: state.myId, resource: 'fish', amount: cnt, label: `물고기 ${cnt}마리 낚기 정산` });
-    } else if (st === 'wood' && miniLocal.wood.choppedCount > 0) {
-      const cnt = miniLocal.wood.choppedCount;
-      if (state.isHost || state.soloIsland) applyIslandGather(state.myId, 'wood', cnt, `통나무 ${cnt}개 패기 정산`);
-      else broadcast({ type: 'ACTION_ISLAND_GATHER', playerId: state.myId, resource: 'wood', amount: cnt, label: `통나무 ${cnt}개 패기 정산` });
-    } else if (st === 'coconut' && miniLocal.coconut.harvestedCount > 0) {
-      const cnt = miniLocal.coconut.harvestedCount;
-      if (state.isHost || state.soloIsland) applyIslandGather(state.myId, 'coconut', cnt, `코코넛 ${cnt}개 수확 정산`);
-      else broadcast({ type: 'ACTION_ISLAND_GATHER', playerId: state.myId, resource: 'coconut', amount: cnt, label: `코코넛 ${cnt}개 수확 정산` });
-    }
-    state.island.miniStage = null;
-    renderAll();
-  }
-
-  // 고스톱 배틀 & 바닥패 + 더미 뒤집기 & SVG 화투 일러스트
-  const HWATU_DECK = [
-    { id: '1광', month: 1, name: '송학광', type: '광', motif: 'pine-crane' },
-    { id: '1띠', month: 1, name: '송학홍단', type: '띠', motif: 'pine-ribbon' },
-    { id: '1피', month: 1, name: '송학피', type: '피', motif: 'pine-pi' },
-    { id: '2열', month: 2, name: '매조새', type: '열끗', motif: 'plum-bird' },
-    { id: '2피', month: 2, name: '매조피', type: '피', motif: 'plum-pi' },
-    { id: '3광', month: 3, name: '벚꽃광', type: '광', motif: 'sakura-curtain' },
-    { id: '3피', month: 3, name: '벚꽃피', type: '피', motif: 'sakura-pi' },
-    { id: '4열', month: 4, name: '흑싸리새', type: '열끗', motif: 'bush-bird' },
-    { id: '5띠', month: 5, name: '난초초단', type: '띠', motif: 'orchid-ribbon' },
-    { id: '6열', month: 6, name: '모란나비', type: '열끗', motif: 'peony-butterfly' },
-    { id: '7열', month: 7, name: '홍싸리멧돼지', type: '열끗', motif: 'boar-clover' },
-    { id: '8광', month: 8, name: '공산명월광', type: '광', motif: 'full-moon' },
-    { id: '8피', month: 8, name: '공산피', type: '피', motif: 'moon-pi' },
-    { id: '9술', month: 9, name: '국진술잔', type: '열끗', motif: 'mum-cup' },
-    { id: '10열', month: 10, name: '단풍사슴', type: '열끗', motif: 'maple-deer' },
-    { id: '11광', month: 11, name: '오동광', type: '광', motif: 'paulownia' },
-    { id: '12비', month: 12, name: '비광', type: '광', motif: 'rain-man' },
-    { id: '12피', month: 12, name: '비피', type: '피', motif: 'rain-pi' }
-  ];
-
-  function renderHwatuArtSvg(card) {
-    const m = card.month;
-    let artwork = '';
-    if (card.motif === 'pine-crane') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fef3c7"/>
-        <circle cx="88" cy="34" r="18" fill="#ef4444" opacity="0.85"/>
-        <path d="M12 125 Q45 75 95 62" stroke="#14532d" stroke-width="8" fill="none" stroke-linecap="round"/>
-        <circle cx="38" cy="86" r="12" fill="#16a34a"/><circle cx="58" cy="74" r="14" fill="#15803d"/><circle cx="80" cy="65" r="12" fill="#22c55e"/>
-        <path d="M25 46 Q42 36 58 46 L42 54 Z" fill="#ffffff" stroke="#334155" stroke-width="1.5"/>
-        <circle cx="48" cy="44" r="2" fill="#dc2626"/>
-      `;
-    } else if (card.motif === 'pine-ribbon') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#ecfdf5"/>
-        <path d="M18 132 Q55 82 96 42" stroke="#166534" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <rect x="44" y="52" width="38" height="14" rx="3" transform="rotate(-32 63 59)" fill="#dc2626"/>
-      `;
-    } else if (card.motif === 'plum-bird') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fdf2f8"/>
-        <path d="M15 118 Q60 85 105 45" stroke="#451a03" stroke-width="5" fill="none"/>
-        <circle cx="42" cy="82" r="9" fill="#f472b6"/><circle cx="78" cy="54" r="10" fill="#ec4899"/>
-        <ellipse cx="64" cy="38" rx="14" ry="8" fill="#0284c7"/>
-        <polygon points="78,38 86,41 78,44" fill="#f59e0b"/>
-      `;
-    } else if (card.motif === 'sakura-curtain') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fff1f2"/>
-        <path d="M0 0 H120 V44 Q90 30 60 44 Q30 30 0 44 Z" fill="#be123c"/>
-        <circle cx="32" cy="82" r="14" fill="#fbcfe8"/><circle cx="66" cy="70" r="16" fill="#f9a8d4"/><circle cx="92" cy="92" r="13" fill="#fbcfe8"/>
-        <circle cx="66" cy="70" r="4" fill="#db2777"/>
-      `;
-    } else if (card.motif === 'bush-bird') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#f1f5f9"/>
-        <path d="M20 130 Q55 75 95 65" stroke="#334155" stroke-width="5" fill="none"/>
-        <circle cx="45" cy="90" r="13" fill="#64748b"/><circle cx="75" cy="75" r="12" fill="#475569"/>
-        <ellipse cx="52" cy="44" rx="13" ry="8" fill="#1e293b"/>
-        <circle cx="57" cy="42" r="2.2" fill="#facc15"/>
-      `;
-    } else if (card.motif === 'orchid-ribbon') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#f0f9ff"/>
-        <path d="M60 132 C35 95 25 65 40 36" stroke="#15803d" stroke-width="4" fill="none"/>
-        <path d="M60 132 C85 95 95 65 80 36" stroke="#16a34a" stroke-width="4" fill="none"/>
-        <rect x="40" y="68" width="40" height="13" rx="3" fill="#2563eb"/>
-      `;
-    } else if (card.motif === 'peony-butterfly') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#faf5ff"/>
-        <circle cx="56" cy="92" r="22" fill="#e11d48"/><circle cx="56" cy="92" r="12" fill="#fda4af"/>
-        <ellipse cx="76" cy="40" rx="11" ry="7" transform="rotate(-20 76 40)" fill="#fbbf24"/>
-        <ellipse cx="88" cy="48" rx="9" ry="6" transform="rotate(20 88 48)" fill="#f97316"/>
-      `;
-    } else if (card.motif === 'boar-clover') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fef2f2"/>
-        <path d="M20 122 Q65 85 100 55" stroke="#991b1b" stroke-width="5" fill="none"/>
-        <circle cx="45" cy="92" r="11" fill="#e11d48"/><circle cx="76" cy="70" r="11" fill="#be123c"/>
-        <ellipse cx="64" cy="116" rx="22" ry="13" fill="#451a03"/>
-        <circle cx="80" cy="113" r="2.5" fill="#fef08a"/>
-      `;
-    } else if (card.motif === 'full-moon') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#1e1b4b"/>
-        <circle cx="60" cy="54" r="26" fill="#fef08a"/>
-        <path d="M0 118 Q60 92 120 118 V150 H0 Z" fill="#14532d"/>
-      `;
-    } else if (card.motif === 'mum-cup') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fffbeb"/>
-        <circle cx="42" cy="54" r="16" fill="#facc15"/><circle cx="42" cy="54" r="6" fill="#ca8a04"/>
-        <path d="M40 94 H80 L74 122 H46 Z" fill="#dc2626"/>
-        <ellipse cx="60" cy="94" rx="20" ry="5" fill="#fca5a5"/>
-      `;
-    } else if (card.motif === 'maple-deer') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#fff7ed"/>
-        <circle cx="40" cy="48" r="14" fill="#ea580c"/><circle cx="82" cy="62" r="13" fill="#dc2626"/>
-        <ellipse cx="60" cy="108" rx="18" ry="12" fill="#9a3412"/>
-        <circle cx="72" cy="103" r="2.5" fill="#ffffff"/>
-      `;
-    } else if (card.motif === 'paulownia') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#f5f3ff"/>
-        <polygon points="60,24 34,68 86,68" fill="#7e22ce"/>
-        <polygon points="36,76 18,112 54,112" fill="#6b21a8"/>
-        <polygon points="84,76 66,112 102,112" fill="#6b21a8"/>
-      `;
-    } else if (card.motif === 'rain-man') {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#e2e8f0"/>
-        <path d="M22 48 Q60 16 98 48 Z" fill="#334155"/>
-        <line x1="60" y1="48" x2="60" y2="124" stroke="#0f172a" stroke-width="3"/>
-        <circle cx="44" cy="96" r="9" fill="#1e293b"/>
-        <path d="M44 105 L44 130 M44 114 L34 122 M44 130 L36 144 M44 130 L52 144" stroke="#0f172a" stroke-width="3"/>
-        <line x1="20" y1="24" x2="12" y2="44" stroke="#3b82f6" stroke-width="2"/>
-        <line x1="98" y1="28" x2="90" y2="48" stroke="#3b82f6" stroke-width="2"/>
-      `;
-    } else {
-      artwork = `
-        <rect width="120" height="150" rx="8" fill="#f8fafc"/>
-        <rect x="24" y="34" width="72" height="82" rx="8" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
-        <text x="60" y="84" text-anchor="middle" font-size="28" font-weight="800" fill="#1e293b">${m}월</text>
-      `;
-    }
-
-    return `
-      <svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">
-        ${artwork}
-        <rect x="6" y="6" width="34" height="20" rx="5" fill="#0f172a" fill-opacity="0.82"/>
-        <text x="23" y="20" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800">${m}월</text>
-      </svg>
-    `;
-  }
-
-  function initGostopRound() {
-    const shuffled = [...HWATU_DECK].sort(() => Math.random() - 0.5);
-    const floorCount = Math.min(6, Math.max(2, shuffled.length - state.players.length * 5));
-    state.gostop.floor = shuffled.splice(0, floorCount);
-    state.gostop.hands = {};
-    state.gostop.captured = {};
-    state.gostop.shaken = {};
-    state.gostop.goCount = 0;
-
-    state.players.forEach((p, idx) => {
-      state.gostop.hands[p.id] = shuffled.splice(0, 5);
-      state.gostop.captured[p.id] = [];
-      state.gostop.shaken[p.id] = false;
-    });
-
-    state.gostop.stock = shuffled;
-
-    const cur = getCurrentTurnPlayer();
-    state.gostop.turnId = cur ? cur.id : state.myId;
-    hoveredHandMonth = null;
-  }
-
-  function handleGostopShake(playerId) {
-    const hand = state.gostop.hands[playerId] || [];
-    const monthCounts = {};
-    hand.forEach(c => { monthCounts[c.month] = (monthCounts[c.month] || 0) + 1; });
-    const hasTriple = Object.values(monthCounts).some(cnt => cnt >= 3);
-    if (!hasTriple) {
-      addLog(`🌪️ ${getPlayerName(playerId)} 흔들기 시도 실패 (동일 월 3장 필요)`);
-      return;
-    }
-    state.gostop.shaken[playerId] = true;
-    addLog(`🌪️💥 ${getPlayerName(playerId)} 흔들기 선언! 배수 2배 적용!`);
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function handleGostopPlay(playerId, cardId) {
-    if (state.gostop.turnId !== playerId) {
-      addLog(`⏳ 아직 ${getPlayerName(playerId)} 차례가 아닙니다.`);
-      return;
-    }
-    const hand = state.gostop.hands[playerId] || [];
-    const idx = hand.findIndex(c => c.id === cardId);
-    if (idx === -1) return;
-    const [playedCard] = hand.splice(idx, 1);
-
-    const floorMatchIdx = state.gostop.floor.findIndex(f => f.month === playedCard.month);
-    if (floorMatchIdx !== -1) {
-      const [takenFloorCard] = state.gostop.floor.splice(floorMatchIdx, 1);
-      state.gostop.captured[playerId].push(playedCard, takenFloorCard);
-      addLog(`✨ ${getPlayerName(playerId)} 손패 [${playedCard.id}] ↔ 바닥 [${takenFloorCard.id}] 먹기!`);
-    } else {
-      state.gostop.floor.push(playedCard);
-      addLog(`🃏 ${getPlayerName(playerId)} 손패 [${playedCard.id}] 바닥에 내려놓음`);
-    }
-
-    if (state.gostop.stock && state.gostop.stock.length > 0) {
-      const drawnCard = state.gostop.stock.pop();
-      const drawMatchIdx = state.gostop.floor.findIndex(f => f.month === drawnCard.month);
-      if (drawMatchIdx !== -1) {
-        const [takenDrawFloor] = state.gostop.floor.splice(drawMatchIdx, 1);
-        state.gostop.captured[playerId].push(drawnCard, takenDrawFloor);
-        addLog(`🎴 더미 뒤집기 [${drawnCard.id}] ↔ 바닥 [${takenDrawFloor.id}] 추가 먹기!`);
-      } else {
-        state.gostop.floor.push(drawnCard);
-        addLog(`🎴 더미 뒤집기 [${drawnCard.id}] 바닥에 깔림`);
-      }
-    }
-
-    hoveredHandMonth = null;
-
-    const cap = state.gostop.captured[playerId];
-    const gwangCnt = cap.filter(c => c.type === '광').length;
-    if (gwangCnt >= 3 || cap.length >= 6) {
-      const mult = (state.gostop.shaken[playerId] ? 2 : 1) * Math.pow(2, state.gostop.goCount);
-      const payout = state.gostop.stake * mult;
-      state.scores[playerId] = (state.scores[playerId] || 0) + Math.floor(payout / 100);
-      state.sharedMoney += Math.floor(payout * 0.25);
-      addLog(`🏆 ${getPlayerName(playerId)} 판 승리! (${mult}배 · ${payout.toLocaleString()}원 환산)`);
-      initGostopRound();
-    }
-    advanceTurn();
-  }
-
-  function handleGostopGoStop(playerId, choice) {
-    if (choice === 'GO') {
-      state.gostop.goCount += 1;
-      addLog(`🔥 ${getPlayerName(playerId)} GO 선언! (${state.gostop.goCount}고 · 배수 x${Math.pow(2, state.gostop.goCount)})`);
-    } else {
-      const mult = (state.gostop.shaken[playerId] ? 2 : 1) * Math.pow(2, state.gostop.goCount);
-      const winAmt = state.gostop.stake * mult;
-      state.scores[playerId] = (state.scores[playerId] || 0) + Math.floor(winAmt / 100);
-      addLog(`🛑 ${getPlayerName(playerId)} STOP 선언! ${winAmt.toLocaleString()}원 상당 정산 후 새 판 시작!`);
-      initGostopRound();
-    }
-    syncStateToPeers();
-    renderAll();
-  }
-
-  function renderModeGrid() {
-    const grid = $('modeGrid');
-    const canPick = state.isHost && !state.soloIsland;
-    $('hostLockNote').textContent = state.soloIsland
-      ? '(솔로 무인도 모드)'
-      : state.isHost
-      ? '(방장 권한: 모드 선택 가능)'
-      : '(방장만 모드와 시작을 변경할 수 있습니다)';
-
-    $('btnStartGame').disabled = !state.isHost && !state.soloIsland;
-
-    grid.innerHTML = MODES.map(m => {
-      const active = state.mode === m.id ? 'active' : '';
-      const dis = !canPick ? 'disabled' : '';
-      return `<button class="mode-btn ${active}" data-mode="${m.id}" ${dis}>
-        <span>${m.name}</span>
-        <small>${m.desc}</small>
-      </button>`;
-    }).join('');
-
-    grid.querySelectorAll('.mode-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        if (!state.isHost) return;
-        state.mode = btn.dataset.mode;
-        initModeState(state.mode);
-        state.timeLeft = getTurnSecondsForCurrentState();
-        addLog(`🎛️ 방장이 [${MODES.find(x => x.id === state.mode)?.name}] 모드를 선택했습니다.`);
-        syncStateToPeers();
-        renderAll();
-      });
-    });
-  }
-
-  function renderPlayers() {
-    const cur = getCurrentTurnPlayer();
-    $('playersBar').innerHTML = state.players.map(p => {
-      const isTurn = cur && cur.id === p.id && state.activeGame;
-      return `<div class="player-chip ${isTurn ? 'turn' : ''}">
-        <span>${p.isBot ? '🤖' : '👤'} <strong>${p.name}</strong></span>
-        ${p.id === state.myId ? '<span style="color:#38bdf8; font-size:0.75rem;">(나)</span>' : ''}
-        ${isTurn ? '<span style="color:#facc15; font-size:0.75rem;">● 내 차례</span>' : ''}
-      </div>`;
-    }).join('');
-    $('sharedMoneyLabel').textContent = state.sharedMoney.toLocaleString() + '원';
-  }
-
-  function renderLogs() {
-    $('logBox').innerHTML = state.logs.map(l =>
-      `<div class="log-line"><span class="time">[${l.t}]</span>${l.text}</div>`
-    ).join('');
-    $('logBox').scrollTop = $('logBox').scrollHeight;
-
-    const sorted = [...state.players].sort((a, b) => (state.scores[b.id] || 0) - (state.scores[a.id] || 0));
-    $('scoreList').innerHTML = sorted.map((p, idx) =>
-      `<div class="log-line"><strong>${idx + 1}위</strong> ${p.name} — <span style="color:#7dd3fc; font-weight:700;">${state.scores[p.id] || 0}점</span></div>`
-    ).join('');
-  }
-
-  function renderLiarCircleArena(myVoteTarget) {
-    const list = state.players.length ? state.players : [{ id: state.myId, name: state.myName, isBot: false }];
-    const count = list.length;
-    const rx = count <= 2 ? 155 : 192;
-    const ry = count <= 2 ? 95 : 122;
-    const curSpeaker = getCurrentTurnPlayer();
-    const voteCounts = {};
-    Object.values(state.liar.votes || {}).forEach(tid => {
-      voteCounts[tid] = (voteCounts[tid] || 0) + 1;
-    });
-
-    const seatsHtml = list.map((p, i) => {
-      const angle = -Math.PI / 2 + (2 * Math.PI * i) / count;
-      const leftPct = 50 + (rx / 280) * 50 * Math.cos(angle);
-      const topPct = 50 + (ry / 180) * 50 * Math.sin(angle);
-      const isSpeaking = curSpeaker && curSpeaker.id === p.id && !state.liar.revealed;
-      const isSelected = myVoteTarget === p.id;
-      const hintText = state.liar.hints[p.id];
-      const vCnt = voteCounts[p.id] || 0;
-      const isActualLiar = state.liar.revealed && state.liar.liarId === p.id;
-
-      return `
-        <div class="liar-seat ${isSpeaking ? 'speaking' : ''} votable ${isSelected ? 'selected-vote' : ''}"
-             data-vote-id="${p.id}"
-             style="left:${leftPct.toFixed(1)}%; top:${topPct.toFixed(1)}%;">
-          <div class="liar-chair-icon">${isActualLiar ? '😈🪑' : isSpeaking ? '🎤🪑' : '🪑'}</div>
-          <div class="liar-seat-name">${p.name}${p.id === state.myId ? ' (나)' : ''}</div>
-          ${hintText ? `<div class="liar-speech-bubble">"${hintText}"</div>` : `<div style="font-size:0.7rem; color:var(--muted); margin-top:2px;">${isSpeaking ? '말하는 중...' : '대기'}</div>`}
-          ${vCnt > 0 ? `<div style="font-size:0.7rem; color:#fb923c; font-weight:700; margin-top:2px;">🗳️ ${vCnt}표</div>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    return `
-      <div class="liar-arena">
-        <div class="liar-center-table">
-          <small>라운드 테이블</small>
-          <strong>[${state.liar.topic.cat}]</strong>
-          <small style="margin-top:4px; color:#fde047;">${curSpeaker && !state.liar.revealed ? curSpeaker.name + ' 발언 차례' : '투표/결과'}</small>
-        </div>
-        ${seatsHtml}
-      </div>
-    `;
-  }
-
-  function renderGameViewport() {
-    const vp = $('gameViewport');
-    const cur = getCurrentTurnPlayer();
-    const myTurn = isMyTurn();
-    const urgent = state.timeLeft <= 5 ? 'urgent' : '';
-
-    const hudHtml = `
-      <div class="hud-strip">
+  <!-- 토스트 알림 -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-50 hidden px-4 py-3 rounded-2xl bg-slate-900/95 border border-indigo-500/40 text-sm font-bold text-sky-200 shadow-2xl"></div>
+
+  <!-- 메인 컨테이너 -->
+  <main class="max-w-7xl mx-auto p-3 sm:p-6">
+    <!-- 1. 로비 & 채팅 -->
+    <section id="tab-lobby" class="tab-panel grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- 내 프로필 & 캐릭터 선택 -->
+      <div class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+        <h2 class="text-base font-extrabold text-sky-300 flex items-center gap-2">🎭 내 캐릭터 & 닉네임</h2>
         <div>
-          <strong>${MODES.find(m => m.id === state.mode)?.name || state.mode}</strong>
-          <span style="margin-left:10px; color:#facc15;">
-            현재 턴: <strong>${cur ? cur.name : '-'}</strong> ${myTurn ? '(내 차례!)' : ''}
-          </span>
+          <label class="text-xs text-slate-400 font-semibold">닉네임</label>
+          <div class="mt-1 flex gap-2">
+            <input id="nicknameInput" type="text" maxlength="12" placeholder="닉네임 입력"
+              class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-indigo-500" />
+            <button id="saveProfileBtn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold">적용</button>
+          </div>
         </div>
-        <div class="row">
-          <span class="timer-pill ${urgent}">⏱ ${state.timeLeft}초</span>
-          ${state.isHost ? `<button id="btnNextTurn" class="btn-ghost" style="padding:5px 10px; font-size:0.8rem;">턴 넘기기</button>` : ''}
+        <div>
+          <label class="text-xs text-slate-400 font-semibold">아바타 선택</label>
+          <div id="charGrid" class="mt-2 grid grid-cols-4 gap-2"></div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 text-xs text-slate-300 space-y-1">
+          <div class="font-bold text-amber-300">💡 멀티플레이 안내</div>
+          <p>친구에게 상단의 <b>방코드</b>를 알려주고 같은 코드를 입력하면 로비 인원, 채팅, 탭 이동, 모두의마블 보드판이 같은 화면으로 동기화됩니다.</p>
         </div>
       </div>
-    `;
 
-    if (state.mode === 'wordchain') {
-      vp.innerHTML = hudHtml + `
-        <p style="margin:6px 0;">마지막 단어: <strong style="font-size:1.25rem; color:#38bdf8;">${state.wordchain.lastWord}</strong>
-        (다음 글자: <strong style="color:#4ade80;">'${state.wordchain.lastWord.slice(-1)}'</strong> · 연속 콤보: ${state.wordchain.combo})</p>
-        <div class="row">
-          <input id="wcInput" type="text" placeholder="이어갈 단어 입력..." ${myTurn ? '' : 'disabled'} />
-          <button id="wcSubmit" class="btn-primary" ${myTurn ? '' : 'disabled'}>제출</button>
+      <!-- 접속 멤버 목록 -->
+      <div class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-extrabold text-emerald-300">👥 같은 방 접속 멤버</h2>
+          <span id="memberCountBadge" class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">1명 접속</span>
         </div>
-        <p style="font-size:0.8rem; color:var(--muted); margin-top:8px;">사용된 단어: ${state.wordchain.used.join(', ') || '-'}</p>
-      `;
-      $('wcSubmit')?.addEventListener('click', () => {
-        const val = $('wcInput').value;
-        $('wcInput').value = '';
-        if (state.isHost) handleWordchainSubmit(state.myId, val);
-        else broadcast({ type: 'ACTION_WORDCHAIN', playerId: state.myId, word: val });
-      });
-      if (myTurn) setTimeout(() => $('wcInput')?.focus(), 30);
-    } else if (state.mode === 'hunmin') {
-      vp.innerHTML = hudHtml + `
-        <p style="margin:6px 0;">출제 초성 (2글자): <strong style="font-size:1.5rem; color:#facc15; letter-spacing:4px;">${state.hunmin.prompt}</strong></p>
-        <div class="row">
-          <input id="hmInput" type="text" maxlength="2" placeholder="초성에 맞는 2글자 입력" ${myTurn ? '' : 'disabled'} />
-          <button id="hmSubmit" class="btn-green" ${myTurn ? '' : 'disabled'}>정답 제출</button>
+        <div id="memberList" class="flex-1 space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- 실시간 방 채팅 -->
+      <div class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 h-[420px]">
+        <h2 class="text-base font-extrabold text-pink-300">💬 실시간 파티 채팅</h2>
+        <div id="chatBox" class="flex-1 bg-slate-950/80 border border-slate-800 rounded-xl p-3 overflow-y-auto space-y-2 text-xs"></div>
+        <form id="chatForm" class="flex gap-2">
+          <input id="chatInput" type="text" maxlength="100" placeholder="같은 방 친구에게 메시지 보내기..."
+            class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-pink-500" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-500 text-xs font-bold">전송</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- 2. 모두의마블 -->
+    <section id="tab-marble" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-amber-300">🎲 모두의마블 로얄 (24칸 보드)</h2>
+          <p id="marbleLogText" class="text-xs text-slate-300">주사위를 굴려 도시를 인수하고 랜드마크를 건설하세요!</p>
         </div>
-        <p style="font-size:0.8rem; color:var(--muted); margin-top:8px;">정답 목록: ${state.hunmin.used.join(', ') || '아직 없음'}</p>
-      `;
-      $('hmSubmit')?.addEventListener('click', () => {
-        const val = $('hmInput').value;
-        $('hmInput').value = '';
-        if (state.isHost) handleHunminSubmit(state.myId, val);
-        else broadcast({ type: 'ACTION_HUNMIN', playerId: state.myId, word: val });
-      });
-      if (myTurn) setTimeout(() => {
-        const el = $('hmInput');
-        if (el && !el.disabled) el.focus();
-      }, 30);
-    } else if (state.mode === 'catchmind') {
-      const isDrawer = state.catchmind.drawerId === state.myId;
-      const colors = ['#0f172a','#ef4444','#f97316','#eab308','#22c55e','#3b82f6','#a855f7','#ec4899','#92400e'];
-      vp.innerHTML = hudHtml + `
-        <div style="margin-bottom:8px;">
-          출제자: <strong>${getPlayerName(state.catchmind.drawerId)}</strong> ·
-          ${isDrawer
-            ? `내 제시어: <strong style="color:#4ade80; font-size:1.15rem;">[${state.catchmind.prompt.cat}] ${state.catchmind.prompt.word}</strong>`
-            : `카테고리 힌트: <strong style="color:#facc15;">[${state.catchmind.prompt.cat}]</strong> (${state.catchmind.prompt.word.length}글자 — 채팅창에 정답 입력!)`}
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="marbleMyMoneyBadge" class="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/30 text-xs font-extrabold text-sky-300">나: 5,000만</span>
+          <span id="marbleAiMoneyBadge" class="px-3 py-1.5 rounded-xl bg-rose-500/20 border border-rose-400/30 text-xs font-extrabold text-rose-300">라이벌: 5,000만</span>
+          <button id="rollDiceBtn" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg transition">
+            🎲 주사위 굴리기
+          </button>
+          <button id="resetMarbleBtn" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">초기화</button>
         </div>
-        ${isDrawer ? `
-          <div class="palette-row">
-            ${colors.map(c => `<button class="swatch ${!brush.eraser && brush.color === c ? 'selected' : ''}" data-color="${c}" style="background:${c};" title="${c}"></button>`).join('')}
-            <select id="brushSize">
-              <option value="2" ${brush.size === 2 ? 'selected' : ''}>가는 선</option>
-              <option value="4" ${brush.size === 4 ? 'selected' : ''}>중간 선</option>
-              <option value="9" ${brush.size === 9 ? 'selected' : ''}>굵은 선</option>
-            </select>
-            <button id="btnEraser" class="btn-ghost ${brush.eraser ? 'btn-amber' : ''}" style="padding:6px 10px; font-size:0.82rem;">🧽 지우개</button>
-            <button id="btnClearCanvas" class="btn-danger" style="padding:6px 10px; font-size:0.82rem;">🗑️ 전체 지우기</button>
-          </div>
-        ` : ''}
-        <canvas id="catchCanvas" class="draw-canvas" width="640" height="310"></canvas>
-      `;
-      bindCatchmindEvents(isDrawer);
-      redrawCatchmindCanvas();
-    } else if (state.mode === 'cardflip') {
-      const cf = state.cardflip;
-      const sz = cf.size || 4;
-      const canChangeSize = state.isHost || state.soloIsland;
-      vp.innerHTML = hudHtml + `
-        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-          <span style="font-size:0.88rem; color:var(--muted);">
-            판 크기: <strong style="color:#38bdf8;">${sz}×${sz}</strong> (${cf.cards.length}장) ·
-            맞춘 짝: <strong>${cf.matched.length / 2}</strong> / ${cf.cards.length / 2}
-          </span>
-          <div class="row">
-            ${[4, 8, 16].map(n => `
-              <button class="btn-size-pick ${sz === n ? 'btn-primary' : 'btn-ghost'}" data-sz="${n}" style="padding:5px 10px; font-size:0.8rem;" ${!canChangeSize ? 'disabled' : ''}>${n}×${n}</button>
-            `).join('')}
+      </div>
+
+      <!-- 캔버스 영역 -->
+      <div class="relative w-full h-[500px] sm:h-[580px] glass-card rounded-2xl p-2 overflow-hidden">
+        <canvas id="marbleCanvas"></canvas>
+
+        <!-- 도시 인수 / 랜드마크 즉시 건설 선택 모달 -->
+        <div id="marbleBuildModal" class="hidden absolute inset-0 z-20 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div class="w-full max-w-md bg-slate-900 border border-amber-400/40 rounded-2xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 id="buildModalTitle" class="text-lg font-black text-amber-300">🏙️ 도시 건설 선택</h3>
+              <span id="buildModalPrice" class="text-xs font-bold text-slate-400">기본가 500만</span>
+            </div>
+            <p id="buildModalDesc" class="text-xs text-slate-300">원하는 단계를 선택해 한 번에 건설할 수 있습니다.</p>
+            <div class="grid grid-cols-1 gap-2">
+              <button id="buildLv1Btn" class="w-full py-2.5 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-left flex justify-between items-center text-xs font-bold">
+                <span>🏡 Lv.1 별장 건설</span>
+                <span id="buildLv1Cost">500만</span>
+              </button>
+              <button id="buildLv2Btn" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-left flex justify-between items-center text-xs font-bold">
+                <span>🏢 Lv.2 빌딩 직행 건설</span>
+                <span id="buildLv2Cost">1,100만</span>
+              </button>
+              <button id="buildLv3Btn" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-pink-500 hover:opacity-95 text-left flex justify-between items-center text-xs font-black text-white">
+                <span>👑 Lv.3 랜드마크 한 번에 건설!</span>
+                <span id="buildLv3Cost">1,900만</span>
+              </button>
+            </div>
+            <button id="buildCancelBtn" class="w-full py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">패스하기</button>
           </div>
         </div>
-        <div class="card-flip-board size-${sz}">
-          ${cf.cards.map((c, idx) => {
-            const isMatched = cf.matched.includes(idx);
-            const open = cf.flipped.includes(idx) || isMatched;
-            return `<button class="flip-btn ${open ? 'revealed' : ''} ${isMatched ? 'matched' : ''}" data-idx="${idx}" ${!myTurn || open ? 'disabled' : ''}>${open ? c.icon : '❓'}</button>`;
-          }).join('')}
-        </div>
-      `;
-      vp.querySelectorAll('.btn-size-pick').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const nextSize = Number(btn.dataset.sz);
-          if (state.isHost || state.soloIsland) handleCardFlipSizeChange(state.myId, nextSize);
-          else broadcast({ type: 'ACTION_CARDFLIP_SIZE', playerId: state.myId, size: nextSize });
-        });
-      });
-      vp.querySelectorAll('.flip-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const i = Number(btn.dataset.idx);
-          if (state.isHost) handleCardFlip(state.myId, i);
-          else broadcast({ type: 'ACTION_CARDFLIP', playerId: state.myId, index: i });
-        });
-      });
-    } else if (state.mode === 'emojiquiz') {
-      const item = EMOJI_POOL[state.emojiquiz.index];
-      vp.innerHTML = hudHtml + `
-        <div style="font-size:2.2rem; margin:8px 0;">${item.e}</div>
-        <p style="margin:4px 0 10px; color:#fde047;">힌트: ${item.hint} · <strong>아래 채팅창에 정답을 입력하세요!</strong></p>
-      `;
-    } else if (state.mode === 'chosung') {
-      const item = CHOSUNG_POOL[state.chosung.index];
-      vp.innerHTML = hudHtml + `
-        <div style="font-size:2rem; letter-spacing:6px; font-weight:800; color:#38bdf8; margin:8px 0;">${item.q}</div>
-        <p style="margin:4px 0 10px; color:#fde047;">힌트: ${item.hint} · <strong>아래 채팅창에 정답을 입력하세요!</strong></p>
-      `;
-    } else if (state.mode === 'liar') {
-      const isLiar = state.liar.liarId === state.myId;
-      let selectedVote = state.liar.votes[state.myId] || (state.players[0] && state.players[0].id) || '';
+      </div>
+    </section>
 
-      vp.innerHTML = hudHtml + `
-        <div style="margin-bottom:8px;">
-          주제 카테고리: <strong>[${state.liar.topic.cat}]</strong> ·
-          ${isLiar
-            ? `<span style="color:#f87171; font-weight:700;">당신은 라이어입니다! 들키지 않게 둘러대세요.</span>`
-            : `제시어: <strong style="color:#4ade80; font-size:1.15rem;">${state.liar.topic.word}</strong>`}
+    <!-- 3. 액션퍼즐 -->
+    <section id="tab-puzzle" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-cyan-300">⚡ 네온 액션퍼즐 (좌/우 분류 러시)</h2>
+          <p class="text-xs text-slate-400">맨 아래 블록 색상에 맞춰 왼쪽(파랑/시안) 또는 오른쪽(핑크/퍼플) 버튼을 빠르게 누르세요!</p>
         </div>
-        ${renderLiarCircleArena(selectedVote)}
-        <div class="row" style="margin-bottom:10px;">
-          <input id="liarHintInput" type="text" placeholder="내 차례 힌트 한마디 입력..." ${myTurn ? '' : 'disabled'} style="flex:1; min-width:180px;" />
-          <button id="btnLiarHint" class="btn-primary" ${myTurn ? '' : 'disabled'}>🎤 힌트 말하기</button>
+        <div class="flex items-center gap-2">
+          <span id="puzzleScoreBadge" class="px-3 py-1.5 rounded-xl bg-cyan-500/20 text-cyan-300 text-xs font-extrabold">점수: 0</span>
+          <span id="puzzleComboBadge" class="px-3 py-1.5 rounded-xl bg-fuchsia-500/20 text-fuchsia-300 text-xs font-extrabold">콤보: 0</span>
+          <span id="puzzleTimeBadge" class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 text-xs font-extrabold">남은시간: 30s</span>
+          <button id="startPuzzleBtn" class="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs">게임 시작</button>
         </div>
-        <div class="row">
-          <span style="font-size:0.84rem; color:var(--muted);">좌석 클릭 또는 선택 후 투표:</span>
-          <select id="liarVoteSelect">
-            ${state.players.map(p => `<option value="${p.id}" ${p.id === selectedVote ? 'selected' : ''}>${p.name} 지목</option>`).join('')}
+      </div>
+      <div class="w-full h-[420px] glass-card rounded-2xl p-2">
+        <canvas id="puzzleCanvas"></canvas>
+      </div>
+      <div class="grid grid-cols-2 gap-3 max-w-xl mx-auto">
+        <button id="puzzleLeftBtn" class="py-4 rounded-2xl bg-gradient-to-r from-sky-600 to-cyan-500 hover:opacity-95 font-black text-base shadow-lg">⬅️ 왼쪽 (블루/시안)</button>
+        <button id="puzzleRightBtn" class="py-4 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 hover:opacity-95 font-black text-base shadow-lg">➡️ 오른쪽 (핑크/퍼플)</button>
+      </div>
+    </section>
+
+    <!-- 4. 스카이 레이싱 -->
+    <section id="tab-racing" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-emerald-300">🏎️ 스카이 터보 레이싱</h2>
+          <p class="text-xs text-slate-400">3차선 하늘 트랙에서 장애물을 피하고 코인과 부스터를 획득하세요!</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="racingScoreBadge" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-extrabold">거리/점수: 0</span>
+          <button id="startRacingBtn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs">주행 시작</button>
+        </div>
+      </div>
+      <div class="w-full h-[430px] glass-card rounded-2xl p-2">
+        <canvas id="racingCanvas"></canvas>
+      </div>
+      <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
+        <button id="raceLeftBtn" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-black text-sm">◀ 왼쪽 차선</button>
+        <button id="raceRightBtn" class="py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 font-black text-sm">오른쪽 차선 ▶</button>
+      </div>
+    </section>
+
+    <!-- 5. 미니 아케이드 -->
+    <section id="tab-arcade" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <h2 class="text-base sm:text-lg font-black text-violet-300">🕹️ 파티 미니 아케이드</h2>
+          <select id="arcadeModeSelect" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-amber-300">
+            <option value="stairs">🪜 무한의 계단</option>
+            <option value="crossy">🐔 길건너 친구들</option>
+            <option value="flappy">🐤 스카이 플래피</option>
           </select>
-          <button id="btnLiarVote" class="btn-amber">🗳️ 라이어 투표</button>
         </div>
-      `;
-
-      vp.querySelectorAll('.liar-seat').forEach(seat => {
-        seat.addEventListener('click', () => {
-          selectedVote = seat.dataset.voteId;
-          const sel = $('liarVoteSelect');
-          if (sel) sel.value = selectedVote;
-          vp.querySelectorAll('.liar-seat').forEach(s => s.classList.toggle('selected-vote', s.dataset.voteId === selectedVote));
-        });
-      });
-
-      $('btnLiarHint')?.addEventListener('click', () => {
-        const h = $('liarHintInput').value.trim();
-        if (!h) return;
-        $('liarHintInput').value = '';
-        if (state.isHost) {
-          state.liar.hints[state.myId] = h;
-          addLog(`🕵️ ${state.myName} 힌트: "${h}"`);
-          advanceTurn();
-        } else {
-          broadcast({ type: 'ACTION_LIAR_HINT', playerId: state.myId, hint: h });
-        }
-      });
-      if (myTurn) setTimeout(() => $('liarHintInput')?.focus(), 30);
-
-      $('btnLiarVote')?.addEventListener('click', () => {
-        const targetId = $('liarVoteSelect').value;
-        if (state.isHost) {
-          state.liar.votes[state.myId] = targetId;
-          if (Object.keys(state.liar.votes).length >= state.players.length) resolveLiarVote();
-          else { syncStateToPeers(); renderAll(); }
-        } else {
-          broadcast({ type: 'ACTION_LIAR_VOTE', playerId: state.myId, targetId });
-        }
-      });
-    } else if (state.mode === 'island') {
-      const isl = state.island;
-      const expectedGain =
-        (isl.wood || 0) * GAME_CONFIG.marketPrices.wood +
-        (isl.fish || 0) * GAME_CONFIG.marketPrices.fish +
-        (isl.coconut || 0) * GAME_CONFIG.marketPrices.coconut;
-
-      vp.innerHTML = hudHtml + `
-        <div style="margin-bottom:8px; font-size:0.9rem;">오늘의 날씨/이벤트: <strong style="color:#fde047;">${isl.weather}</strong></div>
-        <div class="island-stats">
-          <div class="stat-box">🪵 통나무 (개당 ${GAME_CONFIG.marketPrices.wood}원)<strong>${isl.wood}</strong></div>
-          <div class="stat-box">🐟 물고기 (마리당 ${GAME_CONFIG.marketPrices.fish}원)<strong>${isl.fish}</strong></div>
-          <div class="stat-box">🥥 코코넛 (개당 ${GAME_CONFIG.marketPrices.coconut}원)<strong>${isl.coconut}</strong></div>
-          <div class="stat-box">💰 공용 자금<strong>${state.sharedMoney.toLocaleString()}원</strong></div>
+        <div class="flex items-center gap-2">
+          <span id="arcadeScoreBadge" class="px-3 py-1.5 rounded-xl bg-violet-500/20 text-violet-300 text-xs font-extrabold">점수: 0</span>
+          <button id="resetArcadeBtn" class="px-3.5 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-bold">다시 시작</button>
         </div>
-        <div class="row">
-          <button id="btnStageFish" class="btn-primary">🎣 물고기 잡기 스테이지</button>
-          <button id="btnStageWood" class="btn-amber">🪓 나무 패기 스테이지</button>
-          <button id="btnStageCoconut" class="btn-green">🌴 코코넛 열매 따기 스테이지</button>
-          <button id="btnSellIsland" class="btn-purple">💵 자원 전량 판매 (+${expectedGain.toLocaleString()}원)</button>
-          <button id="btnGoGostop" class="btn-danger">🎰 고스톱 판으로 출정!</button>
+      </div>
+      <div class="w-full h-[430px] glass-card rounded-2xl p-2">
+        <canvas id="arcadeCanvas"></canvas>
+      </div>
+      <div class="grid grid-cols-2 gap-3 max-w-md mx-auto">
+        <button id="arcadeAction1Btn" class="py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 font-black text-sm">◀ 왼쪽 계단 (←)</button>
+        <button id="arcadeRightBtn" class="hidden py-3.5 rounded-2xl bg-sky-700 font-bold" onclick="arcadeAction(3)">오른쪽 이동 ▶</button><button id="arcadeAction2Btn" class="py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm">오른쪽 계단 (→) ▶</button>
+      </div>
+    </section>
+
+    <!-- 6. 루미큐브 -->
+    <section id="tab-rummikub" class="tab-panel hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-black text-amber-300">🀄 파티 루미큐브</h2>
+          <p id="rummiStatusText" class="text-xs text-slate-400">같은 숫자(다른 색) 또는 연속 숫자(같은 색) 3장 이상을 선택해 등록하세요!</p>
         </div>
-        <div id="miniStageContainer"></div>
-      `;
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="rummiSortBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">🔢 숫자 정렬</button>
+          <button id="rummiPlayBtn" class="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">✅ 조합 등록</button>
+          <button id="rummiDrawBtn" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">➕ 타일 뽑기</button>
+          <button id="rummiResetBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold">새 게임</button>
+        </div>
+      </div>
 
-      $('btnStageFish').onclick = () => openIslandMiniStage('fish');
-      $('btnStageWood').onclick = () => openIslandMiniStage('wood');
-      $('btnStageCoconut').onclick = () => openIslandMiniStage('coconut');
-      $('btnSellIsland').onclick = () => {
-        if (state.isHost || state.soloIsland) applyIslandSell(state.myId);
-        else broadcast({ type: 'ACTION_ISLAND_SELL', playerId: state.myId });
-      };
-      $('btnGoGostop').onclick = () => {
-        if (!state.isHost && !state.soloIsland) return;
-        state.mode = 'gostop';
-        initGostopRound();
-        addLog('🎰 무인도 자금을 품고 고스톱 판으로 출정했습니다!');
-        syncStateToPeers();
-        renderAll();
-      };
-      updateMiniStageUI();
-    } else if (state.mode === 'gostop') {
-      const gs = state.gostop;
-      const floorCards = gs.floor || [];
-      const stockCount = (gs.stock || []).length;
-      const myHand = gs.hands[state.myId] || [];
-      const myCap = gs.captured[state.myId] || [];
-      const isGsTurn = gs.turnId === state.myId;
-      const mult = (gs.shaken[state.myId] ? 2 : 1) * Math.pow(2, gs.goCount);
-
-      vp.innerHTML = hudHtml + `
-        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
-          <div>
-            판돈: <strong style="color:#4ade80;">${gs.stake.toLocaleString()}원</strong> ·
-            현재 배수: <strong style="color:#facc15;">x${mult}</strong> (${gs.goCount}고${gs.shaken[state.myId] ? ' · 흔들기' : ''})
+      <div class="glass-card rounded-2xl p-4 space-y-4">
+        <div>
+          <div class="text-xs font-bold text-slate-400 mb-2">📋 테이블에 등록된 조합</div>
+          <div id="rummiTableArea" class="min-h-[120px] bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex flex-wrap gap-3 items-start"></div>
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-sky-300">🎴 내 타일 랙 (클릭하여 선택)</span>
+            <span id="rummiHandCount" class="text-xs text-slate-400">14장 보유</span>
           </div>
-          <div class="row">
-            <button id="btnStakeUp" class="btn-ghost" style="padding:5px 10px; font-size:0.8rem;">📈 판돈 키우기 (+1,000)</button>
-            <button id="btnShake" class="btn-amber" style="padding:5px 10px; font-size:0.8rem;">🌪️ 흔들기</button>
-            <button id="btnGo" class="btn-green" style="padding:5px 10px; font-size:0.8rem;">고 (GO)</button>
-            <button id="btnStop" class="btn-danger" style="padding:5px 10px; font-size:0.8rem;">스톱 (STOP)</button>
-          </div>
+          <div id="rummiHandArea" class="min-h-[96px] bg-slate-900/90 border border-slate-800 rounded-xl p-3 flex flex-wrap gap-2"></div>
         </div>
+      </div>
+    </section>
+<section class="glass-card rounded-2xl p-3 mt-3 flex flex-wrap gap-2 items-center"><span id="partyStatus" class="text-sm text-sky-300">로컬 모드</span><button id="readyBtn" class="bg-emerald-700 px-3 py-2 rounded-xl">준비</button><button id="leaveBtn" class="bg-rose-700 px-3 py-2 rounded-xl">방 나가기</button><button id="newRoomBtn" class="bg-indigo-600 px-3 py-2 rounded-xl">새 방 코드</button></section>
+<section id="tab-catch" class="tab-panel hidden glass-card rounded-2xl p-4 mt-3 space-y-3"><h2 class="text-xl font-black text-amber-300">🎨 캐치마인드</h2><div id="catchStatus">방장이 라운드를 시작하세요.</div><div class="flex flex-wrap gap-2"><select id="catchCategory" class="bg-slate-800 p-2 rounded"><option>전체</option><option>동물</option><option>음식</option><option>사물</option><option>장소</option><option>직업</option><option>스포츠</option><option>자연</option></select><button id="catchStart" class="bg-indigo-600 p-2 rounded">다음 라운드</button><input id="penColor" type="color" value="#172554"><button id="penErase" class="bg-slate-700 p-2 rounded">지우개</button><button id="penClear" class="bg-slate-700 p-2 rounded">전체 지우기</button></div><canvas id="catchCanvas" width="800" height="420" style="background:white;max-width:800px;height:auto;touch-action:none"></canvas><form id="guessForm" class="flex gap-2"><input id="guessInput" maxlength="40" placeholder="정답 입력" class="bg-slate-800 p-2 rounded flex-1"><button class="bg-pink-600 p-2 rounded">정답 제출</button></form><div id="catchScores" class="text-sm"></div></section>
+  <section id="tab-royal" class="tab-panel hidden space-y-3 bg-slate-950 p-3"><div class="glass-card p-4 rounded-xl"><h2 class="text-xl font-black text-amber-300">🏆 PARTY ROYAL 온라인 대전</h2><p id="royalStatus" class="my-2"></p><div class="flex flex-wrap gap-2"><select id="royalMode" class="bg-slate-800 p-2 rounded"><option value="party">5라운드 종합 대전</option><option value="puzzle">액션퍼즐</option><option value="stairs">무한의 계단</option><option value="crossy">길건너 친구들</option><option value="racing">레이싱</option><option value="flappy">플래피</option></select><button id="royalReady" class="bg-indigo-600 p-2 rounded">준비</button><button id="royalStart" class="bg-emerald-700 p-2 rounded">방장 시작</button><button id="royalStop" class="bg-rose-700 p-2 rounded">라운드 종료</button><button id="royalNext" class="bg-amber-600 p-2 rounded disabled:opacity-40">다음 라운드</button><button id="royalFull" class="bg-slate-700 p-2 rounded">전체화면</button><button id="royalSound" class="bg-slate-700 p-2 rounded">🔊 소리</button></div><p id="royalScores" class="mt-3 text-sky-300"></p><p id="royalResults" class="mt-2 text-amber-300"></p></div><canvas id="royalCanvas" width="900" height="520" style="width:100%;height:auto;max-height:70vh;object-fit:contain"></canvas><div class="flex flex-wrap justify-center gap-2"><button data-ar-key="ArrowLeft" class="bg-sky-700 p-4 rounded-xl">◀ 왼쪽</button><button data-ar-key="ArrowUp" class="bg-emerald-700 p-4 rounded-xl">▲ 전진 / 점프</button><button data-ar-key="ArrowDown" class="bg-slate-700 p-4 rounded-xl">▼ 후진</button><button data-ar-key="ArrowRight" class="bg-pink-700 p-4 rounded-xl">오른쪽 ▶</button></div><p class="text-xs text-slate-400">액션퍼즐·계단·레이싱: 좌우 / 길건너: 상하좌우 / 플래피: ↑ 또는 Space. 기존 게임 탭은 연습용입니다.</p></section><section id="tab-duel" class="tab-panel hidden glass-card p-4 rounded-xl space-y-3"><h2>친구와 턴제 대전</h2><select id="duelMode" class="bg-slate-800 p-2"><option value="marble">모두의마블</option><option value="rummikub">루미큐브</option></select><button id="duelStart" onclick="duelStart()" class="bg-indigo-600 p-2">방장 시작</button><p id="duelStatus"></p><div id="duelBoard"></div><button id="duel_roll" onclick="duelAction('roll')" class="bg-indigo-700 p-2 m-1 disabled:opacity-40">주사위</button><button id="duel_buy" onclick="duelAction('buy')" class="bg-indigo-700 p-2 m-1 disabled:opacity-40">건설</button><button id="duel_pass" onclick="duelAction('pass')" class="bg-indigo-700 p-2 m-1 disabled:opacity-40">패스</button><button id="duel_play" onclick="duelAction('play')" class="bg-indigo-700 p-2 m-1 disabled:opacity-40">조합 등록</button><button id="duel_draw" onclick="duelAction('draw')" class="bg-indigo-700 p-2 m-1 disabled:opacity-40">타일 뽑기</button></section></main>
 
-        <div class="gostop-felt-board">
-          <div class="gostop-board-title">
-            <span>🟢 바닥패 (${floorCards.length}장) — 손패에 올리면 같은 월 패가 빛납니다</span>
-            <span class="stock-pill">🎴 남은 더미: ${stockCount}장 (낼 때 1장 뒤집기)</span>
-          </div>
-          <div class="hwatu-row" id="gostopFloorRow">
-            ${floorCards.map(c => {
-              const isMatch = hoveredHandMonth !== null && c.month === hoveredHandMonth;
-              return `
-                <div class="hwatu-svg-card floor-card tier-${c.type} ${isMatch ? 'floor-match' : ''}">
-                  ${renderHwatuArtSvg(c)}
-                  <div class="hwatu-footer">
-                    <span>${c.name}</span>
-                    <span class="hwatu-tier-tag tier-tag-${c.type}">${c.type}</span>
-                  </div>
+  <script>
+    // ==========================================
+    // 1. 전역 상태 및 안전한 스토리지/채널 유틸
+    // ==========================================
+    const CHARACTERS = [
+      { id: 'bunny', emoji: '🐰', name: '스카이 버니', color: '#38bdf8' },
+      { id: 'cat', emoji: '🐱', name: '네온 캣', color: '#f472b6' },
+      { id: 'fox', emoji: '🦊', name: '골드 폭스', color: '#fbbf24' },
+      { id: 'bear', emoji: '🐻', name: '로얄 베어', color: '#a78bfa' },
+      { id: 'panda', emoji: '🐼', name: '스타 판다', color: '#34d399' },
+      { id: 'robot', emoji: '🤖', name: '메카 봇', color: '#fb7185' },
+      { id: 'alien', emoji: '👾', name: '갤럭시 픽셀', color: '#818cf8' },
+      { id: 'dragon', emoji: '🐲', name: '드래곤 킹', color: '#f97316' }
+    ];
+
+    const memStore = {};
+    function safeGet(k) {
+      try { return window.localStorage.getItem(k); } catch (e) { return memStore[k] || null; }
+    }
+    function safeSet(k, v) {
+      try { window.localStorage.setItem(k, v); } catch (e) { memStore[k] = v; }
+    }
+
+    const state = {
+      clientId: safeGet('spr_identity') || ('p_' + Math.random().toString(36).slice(2, 10)),
+      roomCode: 'ROYAL01',
+      nickname: safeGet('spr_nickname') || '플레이어' + Math.floor(100 + Math.random() * 899),
+      charId: safeGet('spr_avatar') || 'bunny',
+      activeTab: 'lobby',
+      members: [],
+      messages: []
+    };
+    safeSet('spr_identity',state.clientId);
+    window.state = state;
+    window.cloudSync = null;
+    let bc = null;
+
+    function getMyChar() {
+      return CHARACTERS.find(c => c.id === state.charId) || CHARACTERS[0];
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._timer);
+      box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    // ==========================================
+    // 2. 방 동기화 & 로비 UI
+    // ==========================================
+    function renderCharGrid() {
+      const grid = document.getElementById('charGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+      CHARACTERS.forEach(ch => {
+        const selected = ch.id === state.charId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `p-2.5 rounded-xl border text-center transition ${
+          selected ? 'bg-indigo-600/30 border-indigo-400 scale-105' : 'bg-slate-900 border-slate-800 hover:border-slate-600'
+        }`;
+        btn.innerHTML = `<div class="text-2xl">${ch.emoji}</div><div class="text-[10px] font-bold mt-1 truncate">${ch.name}</div>`;
+        btn.onclick = () => {
+          state.charId = ch.id; safeSet('spr_avatar',ch.id);
+          renderCharGrid();
+          upsertSelf(true);
+          drawMarble2D();
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+    function renderLobbyUI() {
+      state.members = [...new Map(state.members.filter(m=>m.id && Date.now()-(m.updatedAt||0)<45000 && !party.banned?.[m.id]).map(m=>[m.id,m])).values()];
+      const listEl = document.getElementById('memberList');
+      const countEl = document.getElementById('memberCountBadge');
+      const chatEl = document.getElementById('chatBox');
+
+      if (listEl && state.left) {listEl.innerHTML="";if(countEl)countEl.textContent="0명 접속";}
+      if (listEl && !state.left) {
+        listEl.innerHTML = '';
+        const members = state.members.length ? state.members : [{
+          id: state.clientId,
+          nickname: state.nickname,
+          emoji: getMyChar().emoji,
+          color: getMyChar().color,
+          tab: state.activeTab,
+          money: marble.playerMoney
+        }];
+        if (countEl) countEl.textContent = `${members.length}명 접속`;
+        members.forEach(m => {
+          const isMe = m.id === state.clientId;
+          const row = document.createElement('div');
+          row.className = 'p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 flex items-center justify-between';
+          row.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <span class="text-2xl">${esc(m.emoji || '🐰')}</span>
+              <div>
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <span>${esc(m.nickname || '플레이어')}</span>
+                  ${isMe ? '<span class="px-1.5 py-0.5 rounded bg-indigo-500/30 text-indigo-300 text-[10px]">나</span>' : ''}
                 </div>
-              `;
-            }).join('') || '<span style="color:#bbf7d0; font-size:0.84rem;">바닥에 깔린 패가 없습니다.</span>'}
-          </div>
-        </div>
-
-        <div style="font-size:0.85rem; margin-bottom:6px;">내 손패 (${isGsTurn ? '<strong style="color:#fde047;">내 차례 — 패를 내면 바닥 짝 맞추기 + 더미 뒤집기 진행</strong>' : getPlayerName(gs.turnId) + ' 차례'}):</div>
-        <div class="hwatu-row">
-          ${myHand.map(c => `
-            <div class="hwatu-svg-card tier-${c.type} ${isGsTurn ? 'playable' : ''}" data-cid="${c.id}" data-month="${c.month}">
-              ${renderHwatuArtSvg(c)}
-              <div class="hwatu-footer">
-                <span>${c.name}</span>
-                <span class="hwatu-tier-tag tier-tag-${c.type}">${c.type}</span>
+                <div class="text-[11px] text-slate-400">위치: ${esc(m.tab || 'lobby')} · 자산 ${(m.money ?? 5000).toLocaleString()}만</div>
               </div>
             </div>
-          `).join('') || '<span style="color:var(--muted); font-size:0.85rem;">손패가 없습니다.</span>'}
-        </div>
-        <div style="font-size:0.82rem; color:var(--muted); margin-top:10px;">획득 패 (${myCap.length}장):</div>
-        <div class="captured-mini-row">
-          ${myCap.map(c => `
-            <div class="captured-mini-card">
-              ${renderHwatuArtSvg(c)}
-              <span>${c.id}·${c.type}</span>
-            </div>
-          `).join('') || '<span style="color:var(--muted); font-size:0.82rem;">아직 획득한 패가 없습니다.</span>'}
-        </div>
-      `;
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          `;
+          if(m.id===party.host){const b=document.createElement('span');b.textContent='👑 방장';row.appendChild(b);}
+          if(!isMe && party.host===state.clientId && window.cloudSync){const b=document.createElement('button');b.textContent='강퇴';b.className='text-xs bg-rose-700 rounded px-2 py-1';b.onclick=()=>{if(confirm(m.nickname+'님을 강퇴할까요?'))window.cloudSync.kick(m.id).catch(e=>showToast(e.message));};row.appendChild(b);}
+          const ready=document.createElement('span');ready.className='text-xs text-emerald-300';ready.textContent=m.ready?'준비 완료':'';row.appendChild(ready);
+          listEl.appendChild(row);
+        });
+      }
 
-      $('btnStakeUp')?.addEventListener('click', () => {
-        if (!state.isHost && !state.soloIsland) return;
-        gs.stake += 1000;
-        addLog(`📈 판돈이 ${gs.stake.toLocaleString()}원으로 올랐습니다!`);
-        syncStateToPeers();
-        renderAll();
-      });
-      $('btnShake')?.addEventListener('click', () => {
-        if (state.isHost || state.soloIsland) handleGostopShake(state.myId);
-        else broadcast({ type: 'ACTION_GOSTOP_SHAKE', playerId: state.myId });
-      });
-      $('btnGo')?.addEventListener('click', () => {
-        if (state.isHost || state.soloIsland) handleGostopGoStop(state.myId, 'GO');
-        else broadcast({ type: 'ACTION_GOSTOP_GO_STOP', playerId: state.myId, choice: 'GO' });
-      });
-      $('btnStop')?.addEventListener('click', () => {
-        if (state.isHost || state.soloIsland) handleGostopGoStop(state.myId, 'STOP');
-        else broadcast({ type: 'ACTION_GOSTOP_GO_STOP', playerId: state.myId, choice: 'STOP' });
-      });
-      vp.querySelectorAll('.hwatu-svg-card[data-cid]').forEach(el => {
-        el.addEventListener('mouseenter', () => {
-          hoveredHandMonth = Number(el.dataset.month);
-          vp.querySelectorAll('.floor-card').forEach((fc, idx) => {
-            const fCard = floorCards[idx];
-            fc.classList.toggle('floor-match', Boolean(fCard && fCard.month === hoveredHandMonth));
+      if (chatEl) {
+        chatEl.innerHTML = '';
+        if (!state.messages.length) {
+          chatEl.innerHTML = '<div class="text-slate-500 text-center py-8">방 코드를 공유하고 인사를 건네보세요!</div>';
+        } else {
+          state.messages.forEach(msg => {
+            const isMe = msg.senderId === state.clientId;
+            const item = document.createElement('div');
+            item.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+            item.innerHTML = `
+              <span class="text-[10px] text-slate-400 mb-0.5">${esc(msg.emoji || '🐰')} ${esc(msg.nickname || '플레이어')}</span>
+              <div class="px-3 py-1.5 rounded-2xl max-w-[85%] ${
+                isMe ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-200'
+              }">${esc(msg.text)}</div>
+            `;
+            chatEl.appendChild(item);
           });
+          chatEl.scrollTop = chatEl.scrollHeight;
+        }
+      }
+    }
+
+    function upsertSelf(broadcast = true) {
+      if(party.banned?.[state.clientId] || state.left) return;
+      const ch = getMyChar();
+      const me = {
+        id: state.clientId,
+        nickname: state.nickname,
+        emoji: ch.emoji,
+        color: ch.color,
+        tab: state.activeTab,
+        pos: marble.playerPos,
+        money: marble.playerMoney,
+        updatedAt: Date.now(), ready: !!state.ready, ...(typeof mine!=="undefined" && mine ? {royal:mine} : {})
+      };
+      const idx = state.members.findIndex(m => m.id === me.id);
+      if (idx >= 0) state.members[idx] = me;
+      else state.members.push(me);
+
+      safeSet(`spr_members_${state.roomCode}`, JSON.stringify(state.members));
+      renderLobbyUI();
+
+      if (broadcast) {
+        if (bc && !window.cloudSync) {
+          try { bc.postMessage({ type: 'presence', room: state.roomCode, member: me }); } catch (e) {}
+        }
+        if (window.cloudSync && window.cloudSync.pushMember) {
+          window.cloudSync.pushMember(me);
+        }
+      }
+    }
+
+    function sendChatMessage(text) {
+      if(state.left || party.banned?.[state.clientId]) return;
+      if (!text.trim()) return;
+      const ch = getMyChar();
+      const msgItem = {
+        id: 'm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        senderId: state.clientId,
+        nickname: state.nickname,
+        emoji: ch.emoji,
+        text: text.trim(),
+        createdAt: Date.now()
+      };
+      state.messages.push(msgItem);
+      state.messages = state.messages.slice(-50);
+      safeSet(`spr_chat_${state.roomCode}`, JSON.stringify(state.messages));
+      renderLobbyUI();
+
+      if (bc) {
+        try { bc.postMessage({ type: 'chat', room: state.roomCode, msg: msgItem }); } catch (e) {}
+      }
+      if (window.cloudSync && window.cloudSync.pushChat) {
+        window.cloudSync.pushChat(msgItem);
+      }
+    }
+
+    function connectLocalChannel(roomCode) {
+      if (bc) { try { bc.close(); } catch (e) {} }
+      try {
+        const cachedMembers = JSON.parse(safeGet(`spr_members_${roomCode}`) || '[]');
+        const cachedChat = JSON.parse(safeGet(`spr_chat_${roomCode}`) || '[]');
+        state.members = Array.isArray(cachedMembers) ? cachedMembers : [];
+        state.messages = Array.isArray(cachedChat) ? cachedChat : [];
+      } catch (e) {
+        state.members = [];
+        state.messages = [];
+      }
+
+      if ('BroadcastChannel' in window) {
+        try {
+          bc = new BroadcastChannel('spr_chan_' + roomCode);
+          bc.onmessage = (ev) => {
+            const d = ev.data;
+            if (!d || d.room !== state.roomCode || window.cloudSync) return;
+            if (d.type === 'presence' && d.member) {
+              const idx = state.members.findIndex(m => m.id === d.member.id);
+              if (idx >= 0) state.members[idx] = d.member;
+              else state.members.push(d.member);
+              renderLobbyUI();
+              drawMarble2D();
+            } else if (d.type === 'chat' && d.msg) {
+              if (!state.messages.some(m => m.id === d.msg.id)) {
+                state.messages.push(d.msg);
+                renderLobbyUI();
+              }
+            } else if (d.type === 'tab' && d.tab && d.senderId !== state.clientId) {
+              switchTab(d.tab, true);
+            } else if (d.type === 'marble' && d.marble && d.senderId !== state.clientId) {
+              applySyncedMarble(d.marble);
+            }
+          };
+        } catch (e) {}
+      }
+      upsertSelf(true);
+    }
+
+    function switchTab(tabName, fromSync = false) {
+      if(state.left || party.banned?.[state.clientId]) return;
+      if(typeof arena!=="undefined" && arena && !arena.finished && tabName!=="royal") return showToast("대전 중에는 화면을 변경할 수 없습니다.");
+      state.activeTab = tabName;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      document.querySelectorAll('.tab-panel').forEach(sec => {
+        sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
+      });
+
+      if (tabName === 'marble') { resizeCanvas('marbleCanvas'); drawMarble2D(); }
+      if (tabName === 'puzzle') { resizeCanvas('puzzleCanvas'); drawPuzzle(); }
+      if (tabName === 'racing') { resizeCanvas('racingCanvas'); drawRacing(); }
+      if (tabName === 'arcade') { resizeCanvas('arcadeCanvas'); drawArcade(); }
+
+      upsertSelf(!fromSync);
+      if (!fromSync && ["lobby","catch"].includes(tabName)) {
+        if (bc) { try { bc.postMessage({ type: 'tab', room: state.roomCode, tab: tabName, senderId: state.clientId }); } catch (e) {} }
+        if (window.cloudSync && party.host===state.clientId && window.cloudSync.pushRoomTab) {
+          window.cloudSync.pushRoomTab(tabName);
+        }
+      }
+    }
+
+    function resizeCanvas(id) {
+      const c = document.getElementById(id);
+      if (!c || !c.parentElement) return;
+      const rect = c.parentElement.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        c.width = Math.floor(rect.width);
+        c.height = Math.floor(rect.height);
+      }
+    }
+
+    // ==========================================
+    // 3. 모두의마블 24칸 보드 & 모서리 HUD & 이펙트
+    // ==========================================
+    const BOARD_TILES = [
+      { name: '출발', type: 'start', price: 0, color: '#10b981' },
+      { name: '서울', type: 'city', price: 400, color: '#38bdf8' },
+      { name: '황금열쇠', type: 'chance', price: 0, color: '#facc15' },
+      { name: '도쿄', type: 'city', price: 500, color: '#38bdf8' },
+      { name: '타이베이', type: 'city', price: 550, color: '#38bdf8' },
+      { name: '무인도', type: 'island', price: 0, color: '#94a3b8' },
+      { name: '방콕', type: 'city', price: 650, color: '#f472b6' },
+      { name: '싱가포르', type: 'city', price: 750, color: '#f472b6' },
+      { name: '보너스', type: 'bonus', price: 0, color: '#34d399' },
+      { name: '두바이', type: 'city', price: 850, color: '#f472b6' },
+      { name: '카이로', type: 'city', price: 900, color: '#f472b6' },
+      { name: '페스티벌', type: 'festival', price: 0, color: '#fbbf24' },
+      { name: '로마', type: 'city', price: 1000, color: '#fb923c' },
+      { name: '파리', type: 'city', price: 1100, color: '#fb923c' },
+      { name: '국세청', type: 'tax', price: 0, color: '#f43f5e' },
+      { name: '런던', type: 'city', price: 1200, color: '#fb923c' },
+      { name: '베를린', type: 'city', price: 1250, color: '#fb923c' },
+      { name: '황금열쇠', type: 'chance', price: 0, color: '#facc15' },
+      { name: '시드니', type: 'city', price: 1350, color: '#c084fc' },
+      { name: '도쿄타워', type: 'city', price: 1450, color: '#c084fc' },
+      { name: '월드투어', type: 'tour', price: 0, color: '#2dd4bf' },
+      { name: 'LA', type: 'city', price: 1600, color: '#c084fc' },
+      { name: '뉴욕', type: 'city', price: 1800, color: '#c084fc' },
+      { name: '스카이VIP', type: 'vip', price: 0, color: '#eab308' }
+    ];
+
+    const marble = {
+      playerPos: 0,
+      aiPos: 0,
+      playerMoney: 5000,
+      aiMoney: 5000,
+      owners: {},
+      levels: {},
+      lastDice: [1, 1],
+      rolling: false,
+      busy: false,
+      bannerText: '',
+      bannerColor: '#38bdf8',
+      bannerTimer: 0,
+      moneyPopup: '',
+      moneyPopupColor: '#34d399',
+      moneyPopupTimer: 0,
+      particles: [],
+      shake: 0
+    };
+
+    function spawnMarbleParticles(cx, cy, color, count = 24) {
+      for (let i = 0; i < count; i++) {
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 2 + Math.random() * 5;
+        marble.particles.push({
+          x: cx, y: cy,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 1.5,
+          life: 40 + Math.random() * 20,
+          color
         });
-        el.addEventListener('mouseleave', () => {
-          hoveredHandMonth = null;
-          vp.querySelectorAll('.floor-card').forEach(fc => fc.classList.remove('floor-match'));
-        });
-        el.addEventListener('click', () => {
-          const cid = el.dataset.cid;
-          if (state.isHost || state.soloIsland) handleGostopPlay(state.myId, cid);
-          else broadcast({ type: 'ACTION_GOSTOP_PLAY', playerId: state.myId, cardId: cid });
-        });
+      }
+    }
+
+    function triggerMarbleBanner(text, color = '#fbbf24') {
+      marble.bannerText = text;
+      marble.bannerColor = color;
+      marble.bannerTimer = 85;
+    }
+
+    function triggerMoneyPopup(amount) {
+      if (!amount) return;
+      marble.moneyPopup = amount > 0 ? `+${amount.toLocaleString()}만` : `${amount.toLocaleString()}만`;
+      marble.moneyPopupColor = amount > 0 ? '#34d399' : '#fb7185';
+      marble.moneyPopupTimer = 80;
+    }
+
+    function updateMarbleHUD() {
+      const myEl = document.getElementById('marbleMyMoneyBadge');
+      const aiEl = document.getElementById('marbleAiMoneyBadge');
+      if (myEl) myEl.textContent = `나: ${marble.playerMoney.toLocaleString()}만`;
+      if (aiEl) aiEl.textContent = `라이벌: ${marble.aiMoney.toLocaleString()}만`;
+    }
+
+    function pushMarbleSync() {
+      const payload = {
+        updatedBy: state.clientId,
+        playerPos: marble.playerPos,
+        playerMoney: marble.playerMoney,
+        aiPos: marble.aiPos,
+        aiMoney: marble.aiMoney,
+        owners: marble.owners,
+        levels: marble.levels,
+        lastDice: marble.lastDice
+      };
+      upsertSelf(true);
+      if (bc) { try { bc.postMessage({ type: 'marble', room: state.roomCode, marble: payload, senderId: state.clientId }); } catch (e) {} }
+      if (window.cloudSync && window.cloudSync.pushMarble) {
+        window.cloudSync.pushMarble(payload);
+      }
+    }
+
+    function applySyncedMarble(data) {
+      marble.playerPos = data.playerPos ?? marble.playerPos;
+      marble.playerMoney = data.playerMoney ?? marble.playerMoney;
+      marble.aiPos = data.aiPos ?? marble.aiPos;
+      marble.aiMoney = data.aiMoney ?? marble.aiMoney;
+      marble.owners = data.owners || {};
+      marble.levels = data.levels || {};
+      if (Array.isArray(data.lastDice)) marble.lastDice = data.lastDice;
+      updateMarbleHUD();
+      drawMarble2D();
+    }
+
+    function getTileRects(W, H) {
+      const padX = Math.max(16, W * 0.06);
+      const padY = Math.max(16, H * 0.06);
+      const boardW = W - padX * 2;
+      const boardH = H - padY * 2;
+      const cols = 7;
+      const rows = 7;
+      const cellW = boardW / cols;
+      const cellH = boardH / rows;
+      const rects = [];
+
+      // 0..6: 하단 우 -> 좌
+      for (let i = 0; i < 7; i++) {
+        rects.push({ x: padX + (6 - i) * cellW, y: padY + 6 * cellH, w: cellW, h: cellH });
+      }
+      // 7..11: 좌측 하 -> 상
+      for (let i = 1; i <= 5; i++) {
+        rects.push({ x: padX, y: padY + (6 - i) * cellH, w: cellW, h: cellH });
+      }
+      // 12..18: 상단 좌 -> 우
+      for (let i = 0; i < 7; i++) {
+        rects.push({ x: padX + i * cellW, y: padY, w: cellW, h: cellH });
+      }
+      // 19..23: 우측 상 -> 하
+      for (let i = 1; i <= 5; i++) {
+        rects.push({ x: padX + 6 * cellW, y: padY + i * cellH, w: cellW, h: cellH });
+      }
+      return rects;
+    }
+
+    function drawRoundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function drawMarble2D() {
+      const canvas = document.getElementById('marbleCanvas');
+      if (!canvas) return;
+      if (canvas.width === 0 || canvas.height === 0) resizeCanvas('marbleCanvas');
+      const W = canvas.width || 900;
+      const H = canvas.height || 540;
+      const ctx = canvas.getContext('2d');
+
+      ctx.save();
+      if (marble.shake > 0) {
+        const sx = (Math.random() - 0.5) * marble.shake;
+        const sy = (Math.random() - 0.5) * marble.shake;
+        ctx.translate(sx, sy);
+        marble.shake *= 0.85;
+      }
+
+      // 배경 그라데이션
+      const bg = ctx.createRadialGradient(W / 2, H / 2, 40, W / 2, H / 2, W * 0.7);
+      bg.addColorStop(0, '#172554');
+      bg.addColorStop(1, '#090d1a');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const rects = getTileRects(W, H);
+
+      // 24칸 보드 타일 그리기
+      rects.forEach((r, idx) => {
+        const tile = BOARD_TILES[idx];
+        const owner = marble.owners[idx];
+        const lv = marble.levels[idx] || 0;
+        const gx = r.x + 3, gy = r.y + 3, gw = r.w - 6, gh = r.h - 6;
+
+        ctx.fillStyle = owner === 'player' ? 'rgba(14, 116, 144, 0.42)' :
+                        owner === 'ai' ? 'rgba(159, 18, 57, 0.42)' : 'rgba(15, 23, 42, 0.92)';
+        drawRoundRect(ctx, gx, gy, gw, gh, 10);
+        ctx.fill();
+
+        ctx.lineWidth = lv === 3 ? 3 : 2;
+        ctx.strokeStyle = lv === 3 ? '#fbbf24' : tile.color;
+        ctx.stroke();
+
+        // 상단 컬러 바
+        ctx.fillStyle = tile.color;
+        drawRoundRect(ctx, gx + 4, gy + 4, gw - 8, 5, 3);
+        ctx.fill();
+
+        // 도시 이름
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(tile.name, gx + gw / 2, gy + 24);
+
+        // 가격 또는 건물 배지
+        if (tile.price > 0) {
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '10px Inter, sans-serif';
+          const dispPrice = lv > 0 ? `${Math.round(tile.price * (1 + lv * 0.8))}만` : `${tile.price}만`;
+          ctx.fillText(dispPrice, gx + gw / 2, gy + gh - 8);
+        }
+
+        if (lv > 0) {
+          const bIcon = lv === 1 ? '🏡' : lv === 2 ? '🏢' : '👑';
+          ctx.font = '14px sans-serif';
+          ctx.fillText(bIcon, gx + gw - 14, gy + 24);
+        }
+      });
+
+      // 중앙 로얄 허브
+      const cx = W / 2, cy = H / 2;
+      const hubR = Math.min(W, H) * 0.21;
+      ctx.beginPath();
+      ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.5)';
+      ctx.stroke();
+
+      // 주사위 표시
+      const [d1, d2] = marble.lastDice;
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 22px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`🎲 ${d1} + ${d2} = ${d1 + d2}`, cx, cy - 6);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 11px Inter, sans-serif';
+      ctx.fillText(`ROOM: ${state.roomCode}`, cx, cy + 16);
+
+      // 돈 증감 팝업
+      if (marble.moneyPopupTimer > 0) {
+        marble.moneyPopupTimer--;
+        ctx.fillStyle = marble.moneyPopupColor;
+        ctx.font = '900 24px Inter, sans-serif';
+        ctx.fillText(marble.moneyPopup, cx, cy - 36 - (80 - marble.moneyPopupTimer) * 0.25);
+      }
+
+      // 컷인 배너
+      if (marble.bannerTimer > 0) {
+        marble.bannerTimer--;
+        ctx.fillStyle = marble.bannerColor;
+        ctx.font = '900 18px Inter, sans-serif';
+        ctx.fillText(marble.bannerText, cx, cy + 44);
+      }
+
+      // 말(토큰) 그리기: 나 + 라이벌 + 같은 방 원격 멤버
+      const myRect = rects[marble.playerPos % 24];
+      const aiRect = rects[marble.aiPos % 24];
+      ctx.font = '24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(getMyChar().emoji, myRect.x + myRect.w * 0.36, myRect.y + myRect.h * 0.65);
+      ctx.fillText('🤖', aiRect.x + aiRect.w * 0.66, aiRect.y + aiRect.h * 0.65);
+
+      state.members.forEach((m, i) => {
+        if (m.id === state.clientId) return;
+        const r = rects[(m.pos || 0) % 24];
+        ctx.fillText(m.emoji || '🐱', r.x + r.w * (0.3 + (i % 3) * 0.2), r.y + r.h * 0.45);
+      });
+
+      // 파티클
+      marble.particles = marble.particles.filter(p => p.life > 0);
+      marble.particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.15;
+        p.life--;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // ==========================================
+      // 보드판 중앙 내부 네 모서리 캐릭터 & 보유 머니 HUD
+      // ==========================================
+      const innerLeft = rects[0].x - (rects[0].w * 5) + 8;
+      const innerRight = rects[0].x - 8;
+      const innerTop = rects[12].y + rects[12].h + 8;
+      const innerBottom = rects[0].y - 8;
+      const hudW = Math.min(185, (innerRight - innerLeft) * 0.44);
+      const hudH = 54;
+
+      if (innerRight - innerLeft > 240 && innerBottom - innerTop > 130) {
+        const myCities = Object.values(marble.owners).filter(v => v === 'player').length;
+        const aiCities = Object.values(marble.owners).filter(v => v === 'ai').length;
+        const myLandmarks = Object.keys(marble.levels).filter(k => marble.owners[k] === 'player' && marble.levels[k] === 3).length;
+
+        // 좌측 상단: 내 캐릭터 & 보유 머니
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        drawRoundRect(ctx, innerLeft, innerTop, hudW, hudH, 12);
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+        ctx.font = '22px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(getMyChar().emoji, innerLeft + 10, innerTop + 34);
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText(`${state.nickname} (나)`, innerLeft + 40, innerTop + 21);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '900 13px Inter, sans-serif';
+        ctx.fillText(`💰 ${marble.playerMoney.toLocaleString()}만`, innerLeft + 40, innerTop + 40);
+
+        // 우측 상단: 라이벌 캐릭터 & 보유 머니
+        const rx = innerRight - hudW;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
+        drawRoundRect(ctx, rx, innerTop, hudW, hudH, 12);
+        ctx.fill();
+        ctx.strokeStyle = '#fb7185';
+        ctx.stroke();
+        ctx.font = '22px sans-serif';
+        ctx.fillText('🤖', rx + 10, innerTop + 34);
+        ctx.fillStyle = '#fb7185';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText('라이벌 봇', rx + 40, innerTop + 21);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '900 13px Inter, sans-serif';
+        ctx.fillText(`💰 ${marble.aiMoney.toLocaleString()}만`, rx + 40, innerTop + 40);
+
+        // 좌측 하단: 내 도시/랜드마크 현황
+        const by = innerBottom - hudH;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        drawRoundRect(ctx, innerLeft, by, hudW, hudH, 12);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.45)';
+        ctx.stroke();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText(`🏙️ 보유 도시: ${myCities}개`, innerLeft + 12, by + 22);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillText(`👑 랜드마크: ${myLandmarks}개`, innerLeft + 12, by + 40);
+
+        // 우측 하단: 라이벌 도시 & 방 동기화 상태
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        drawRoundRect(ctx, rx, by, hudW, hudH, 12);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.45)';
+        ctx.stroke();
+        ctx.fillStyle = '#34d399';
+        ctx.font = 'bold 11px Inter, sans-serif';
+        ctx.fillText(`👥 방 접속: ${Math.max(1, state.members.length)}명`, rx + 12, by + 22);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '11px Inter, sans-serif';
+        ctx.fillText(`🤖 라이벌 도시: ${aiCities}개`, rx + 12, by + 40);
+      }
+
+      ctx.restore();
+    }
+
+    function openBuildModal(tileIdx) {
+      return new Promise((resolve) => {
+        const tile = BOARD_TILES[tileIdx];
+        const modal = document.getElementById('marbleBuildModal');
+        const currentLv = marble.levels[tileIdx] || 0;
+        const c1 = tile.price;
+        const c2 = Math.round(tile.price * 2.1);
+        const c3 = Math.round(tile.price * 3.4);
+
+        document.getElementById('buildModalTitle').textContent = `🏙️ ${tile.name} 건설 선택`;
+        document.getElementById('buildModalPrice').textContent = `현재 단계 Lv.${currentLv}`;
+        document.getElementById('buildLv1Cost').textContent = `${c1.toLocaleString()}만`;
+        document.getElementById('buildLv2Cost').textContent = `${c2.toLocaleString()}만`;
+        document.getElementById('buildLv3Cost').textContent = `${c3.toLocaleString()}만`;
+
+        modal.classList.remove('hidden');
+
+        const finish = (choice) => {
+          modal.classList.add('hidden');
+          resolve(choice);
+        };
+
+        document.getElementById('buildLv1Btn').onclick = () => finish({ lv: 1, cost: c1 });
+        document.getElementById('buildLv2Btn').onclick = () => finish({ lv: 2, cost: c2 });
+        document.getElementById('buildLv3Btn').onclick = () => finish({ lv: 3, cost: c3 });
+        document.getElementById('buildCancelBtn').onclick = () => finish(null);
       });
     }
 
-    $('btnNextTurn')?.addEventListener('click', () => {
-      advanceTurn(`⏭️ ${state.myName} 방장이 턴을 넘겼습니다.`);
-    });
-  }
+    async function handleLanding(who, pos) {
+      const tile = BOARD_TILES[pos];
+      const logEl = document.getElementById('marbleLogText');
+      const canvas = document.getElementById('marbleCanvas');
+      const cx = (canvas?.width || 800) / 2;
+      const cy = (canvas?.height || 500) / 2;
 
-  function updateMiniStageUI() {
-    const box = $('miniStageContainer');
-    const st = state.island.miniStage;
-    if (!box || !st) {
-      if (box) box.innerHTML = '';
-      return;
+      if (tile.type === 'city') {
+        const owner = marble.owners[pos];
+        const lv = marble.levels[pos] || 0;
+
+        if (who === 'player') {
+          if (!owner || (owner === 'player' && lv < 3)) {
+            const pick = await openBuildModal(pos);
+            if (pick && marble.playerMoney >= pick.cost) {
+              marble.playerMoney -= pick.cost;
+              marble.owners[pos] = 'player';
+              marble.levels[pos] = Math.max(lv, pick.lv);
+              triggerMoneyPopup(-pick.cost);
+              spawnMarbleParticles(cx, cy, pick.lv === 3 ? '#fbbf24' : '#38bdf8', 32);
+              if (pick.lv === 3) {
+                marble.shake = 12;
+                triggerMarbleBanner(`👑 ${tile.name} 랜드마크 완공!`, '#fbbf24');
+              }
+              if (logEl) logEl.textContent = `${tile.name}에 Lv.${marble.levels[pos]} 건물을 건설했습니다!`;
+            } else if (pick) {
+              showToast('보유 머니가 부족합니다!');
+            }
+          } else if (owner === 'ai') {
+            const toll = Math.round(tile.price * (0.7 + lv * 0.75));
+            marble.playerMoney -= toll;
+            marble.aiMoney += toll;
+            marble.shake = 10;
+            triggerMoneyPopup(-toll);
+            triggerMarbleBanner(`💸 ${tile.name} 통행료 -${toll.toLocaleString()}만`, '#fb7185');
+            if (logEl) logEl.textContent = `라이벌 도시 ${tile.name}에 도착해 통행료 ${toll.toLocaleString()}만을 지불했습니다!`;
+          }
+        } else {
+          if (!owner && marble.aiMoney >= tile.price) {
+            const buildLv = marble.aiMoney >= tile.price * 3.5 ? 3 : 1;
+            const cost = buildLv === 3 ? Math.round(tile.price * 3.4) : tile.price;
+            marble.aiMoney -= cost;
+            marble.owners[pos] = 'ai';
+            marble.levels[pos] = buildLv;
+            if (logEl) logEl.textContent = `라이벌이 ${tile.name}에 Lv.${buildLv} 건설을 완료했습니다.`;
+          } else if (owner === 'player') {
+            const toll = Math.round(tile.price * (0.7 + lv * 0.75));
+            marble.aiMoney -= toll;
+            marble.playerMoney += toll;
+            triggerMoneyPopup(toll);
+            spawnMarbleParticles(cx, cy, '#34d399', 26);
+            triggerMarbleBanner(`💰 ${tile.name} 통행료 +${toll.toLocaleString()}만!`, '#34d399');
+            if (logEl) logEl.textContent = `라이벌이 내 도시 ${tile.name}에 도착해 ${toll.toLocaleString()}만을 받았습니다!`;
+          }
+        }
+      } else if (tile.type === 'bonus' || tile.type === 'vip') {
+        const gain = 800;
+        if (who === 'player') {
+          marble.playerMoney += gain;
+          triggerMoneyPopup(gain);
+          spawnMarbleParticles(cx, cy, '#34d399', 24);
+          if (logEl) logEl.textContent = `${tile.name} 보너스 +800만 획득!`;
+        } else {
+          marble.aiMoney += gain;
+        }
+      } else if (tile.type === 'tax') {
+        const tax = 600;
+        if (who === 'player') {
+          marble.playerMoney -= tax;
+          triggerMoneyPopup(-tax);
+          if (logEl) logEl.textContent = `국세청 세금 -600만 납부!`;
+        } else {
+          marble.aiMoney -= tax;
+        }
+      } else if (tile.type === 'chance') {
+        const delta = Math.random() > 0.45 ? 700 : -400;
+        if (who === 'player') {
+          marble.playerMoney += delta;
+          triggerMoneyPopup(delta);
+          if (logEl) logEl.textContent = `황금열쇠 카드: ${delta > 0 ? '+' + delta : delta}만!`;
+        } else {
+          marble.aiMoney += delta;
+        }
+      }
+      updateMarbleHUD();
+      drawMarble2D();
     }
 
-    if (st === 'fish') {
-      const f = miniLocal.fish;
-      box.innerHTML = `
-        <div class="stage-overlay">
-          <div class="row" style="justify-content:space-between;">
-            <strong>🎣 물고기 낚시 스테이지</strong>
-            <button id="btnSettleMini" class="btn-green" style="padding:5px 10px; font-size:0.8rem;">✅ 채집 완료 & 정산 (${f.caughtCount}마리)</button>
-          </div>
-          <div class="stage-banner" style="margin-top:8px;">${f.msg}</div>
-          <div id="fishPullZone" style="padding:18px; border-radius:12px; background:#0c4a6e; border:1px dashed #7dd3fc; text-align:center; user-select:none;">
-            <div style="font-size:1.3rem; margin-bottom:8px;">${f.bite ? '🐟❗ 입질 왔어요! 위로 드래그하거나 당기세요!' : '🌊 물고기가 헤엄치는 중...'}</div>
-            <div style="background:#082f49; height:16px; border-radius:999px; overflow:hidden; max-width:340px; margin:0 auto 10px;">
-              <div style="width:${Math.min(100, f.reel)}%; height:100%; background:#38bdf8;"></div>
-            </div>
-            <button id="btnPullFish" class="btn-primary">🎣 낚싯대 당기기 (+35%)</button>
-          </div>
-        </div>
-      `;
-      const pullAction = () => {
-        if (!miniLocal.fish.bite) {
-          miniLocal.fish.msg = '아직 입질이 오지 않았어요! 조금만 기다려 보세요.';
-          updateMiniStageUI();
+    async function rollDiceTurn() {
+      if (marble.busy) return;
+      marble.busy = true;
+      const safetyTimer = setTimeout(() => { marble.busy = false; }, 10000);
+
+      try {
+        const d1 = 1 + Math.floor(Math.random() * 6);
+        const d2 = 1 + Math.floor(Math.random() * 6);
+        const steps = d1 + d2;
+
+        // 주사위 굴림 연출
+        for (let i = 0; i < 8; i++) {
+          marble.lastDice = [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+          drawMarble2D();
+          await new Promise(r => setTimeout(r, 45));
+        }
+        marble.lastDice = [d1, d2];
+        if (d1 === d2) triggerMarbleBanner(`🔥 DOUBLE! (${d1}+${d2})`, '#facc15');
+
+        // 플레이어 한 칸씩 이동
+        for (let s = 0; s < steps; s++) {
+          marble.playerPos = (marble.playerPos + 1) % 24;
+          if (marble.playerPos === 0) {
+            marble.playerMoney += 1000;
+            triggerMoneyPopup(1000);
+            updateMarbleHUD();
+          }
+          drawMarble2D();
+          await new Promise(r => setTimeout(r, 90));
+        }
+
+        await handleLanding('player', marble.playerPos);
+
+        // 라이벌 턴
+        await new Promise(r => setTimeout(r, 350));
+        const aiSteps = 2 + Math.floor(Math.random() * 10);
+        for (let s = 0; s < aiSteps; s++) {
+          marble.aiPos = (marble.aiPos + 1) % 24;
+          if (marble.aiPos === 0) marble.aiMoney += 1000;
+          drawMarble2D();
+          await new Promise(r => setTimeout(r, 65));
+        }
+        await handleLanding('ai', marble.aiPos);
+
+        pushMarbleSync();
+      } finally {
+        clearTimeout(safetyTimer);
+        marble.busy = false;
+      }
+    }
+
+    function resetMarbleGame() {
+      marble.playerPos = 0;
+      marble.aiPos = 0;
+      marble.playerMoney = 5000;
+      marble.aiMoney = 5000;
+      marble.owners = {};
+      marble.levels = {};
+      marble.lastDice = [1, 1];
+      marble.busy = false;
+      updateMarbleHUD();
+      drawMarble2D();
+      pushMarbleSync();
+    }
+
+    // ==========================================
+    // 4. 액션퍼즐 (좌/우 분류 러시)
+    // ==========================================
+    const puzzle = {
+      running: false,
+      score: 0,
+      combo: 0,
+      timeLeft: 30,
+      blocks: [],
+      timerId: null
+    };
+
+    function spawnPuzzleBlocks() {
+      puzzle.blocks = [];
+      for (let i = 0; i < 7; i++) {
+        puzzle.blocks.push(Math.random() < 0.5 ? 'left' : 'right');
+      }
+    }
+
+    function startPuzzle() {
+      puzzle.running = true;
+      puzzle.score = 0;
+      puzzle.combo = 0;
+      puzzle.timeLeft = 30;
+      spawnPuzzleBlocks();
+      clearInterval(puzzle.timerId);
+      puzzle.timerId = setInterval(() => {
+        if (!puzzle.running) return;
+        puzzle.timeLeft--;
+        if (puzzle.timeLeft <= 0) {
+          puzzle.timeLeft = 0;
+          puzzle.running = false;
+          clearInterval(puzzle.timerId);
+          showToast(`⚡ 액션퍼즐 종료! 최종 점수: ${puzzle.score}점`);
+        }
+        updatePuzzleHUD();
+        drawPuzzle();
+      }, 1000);
+      updatePuzzleHUD();
+      drawPuzzle();
+    }
+
+    function answerPuzzle(side) {
+      if (!puzzle.running) startPuzzle();
+      const target = puzzle.blocks[0];
+      if (target === side) {
+        puzzle.combo++;
+        puzzle.score += 100 + puzzle.combo * 15;
+        puzzle.blocks.shift();
+        puzzle.blocks.push(Math.random() < 0.5 ? 'left' : 'right');
+      } else {
+        puzzle.combo = 0;
+        puzzle.score = Math.max(0, puzzle.score - 50);
+      }
+      updatePuzzleHUD();
+      drawPuzzle();
+    }
+
+    function updatePuzzleHUD() {
+      document.getElementById('puzzleScoreBadge').textContent = `점수: ${puzzle.score}`;
+      document.getElementById('puzzleComboBadge').textContent = `콤보: ${puzzle.combo}`;
+      document.getElementById('puzzleTimeBadge').textContent = `남은시간: ${puzzle.timeLeft}s`;
+    }
+
+    function drawPuzzle() {
+      const c = document.getElementById('puzzleCanvas');
+      if (!c) return;
+      if (c.width === 0) resizeCanvas('puzzleCanvas');
+      const W = c.width || 800, H = c.height || 400;
+      const ctx = c.getContext('2d');
+
+      const glow=ctx.createRadialGradient(W/2,H/2,10,W/2,H/2,W*.65);glow.addColorStop(0,'#293d70');glow.addColorStop(1,'#070c1b');ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+
+      // 좌/우 가이드 존
+      ctx.fillStyle = 'rgba(14, 165, 233, 0.12)';
+      ctx.fillRect(0, 0, W * 0.25, H);
+      ctx.fillStyle = 'rgba(236, 72, 153, 0.12)';
+      ctx.fillRect(W * 0.75, 0, W * 0.25, H);
+
+      if (!puzzle.blocks.length) spawnPuzzleBlocks();
+      const bw = Math.min(220, W * 0.36);
+      const bh = 42;
+
+      puzzle.blocks.forEach((b, idx) => {
+        const y = H - 70 - idx * 50;
+        const x = (W - bw) / 2;
+        const gem=ctx.createLinearGradient(x,y,x+bw,y+bh);gem.addColorStop(0,b==='left'?'#7dd3fc':'#f9a8d4');gem.addColorStop(.45,b==='left'?'#0284c7':'#db2777');gem.addColorStop(1,b==='left'?'#164e83':'#831843');ctx.fillStyle=gem;ctx.shadowColor=b==='left'?'#38bdf8':'#f472b6';ctx.shadowBlur=12;
+        drawRoundRect(ctx, x, y, bw, bh, 12);
+        ctx.fill();
+        if (idx === 0) {
+          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#facc15';
+          ctx.stroke();
+        }
+        ctx.shadowBlur=0;ctx.fillStyle = '#ffffff';
+        ctx.font = '900 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(b === 'left' ? '⬅️ BLUE / LEFT' : 'PINK / RIGHT ➡️', W / 2, y + 26);
+      });
+    }
+
+    // ==========================================
+    // 5. 스카이 레이싱
+    // ==========================================
+    const racing = {
+      running: false,
+      lane: 1,
+      score: 0,
+      obstacles: [],
+      coins: [],
+      roadOffset: 0
+    };
+
+    function startRacing() {
+      racing.running = true;
+      racing.lane = 1;
+      racing.score = 0;
+      racing.obstacles = [];
+      racing.coins = [];
+      showToast('🏎️ 스카이 레이싱 출발!');
+    }
+
+    function drawRacing() {
+      const c = document.getElementById('racingCanvas');
+      if (!c) return;
+      if (c.width === 0) resizeCanvas('racingCanvas');
+      const W = c.width || 800, H = c.height || 400;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#06121e';
+      ctx.fillRect(0, 0, W, H);
+
+      const trackW = Math.min(420, W * 0.75);
+      const trackX = (W - trackW) / 2;
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(trackX, 0, trackW, H);
+
+      // 차선
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([18, 18]);
+      ctx.lineDashOffset = -racing.roadOffset;
+      for (let i = 1; i <= 2; i++) {
+        const lx = trackX + (trackW / 3) * i;
+        ctx.beginPath();
+        ctx.moveTo(lx, 0);
+        ctx.lineTo(lx, H);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      if (racing.running) {
+        racing.roadOffset += 8;
+        racing.score += 2;
+        if (Math.random() < 0.045) {
+          racing.obstacles.push({ lane: Math.floor(Math.random() * 3), y: -30 });
+        }
+        if (Math.random() < 0.05) {
+          racing.coins.push({ lane: Math.floor(Math.random() * 3), y: -30 });
+        }
+
+        racing.obstacles.forEach(o => o.y += 7);
+        racing.coins.forEach(co => co.y += 7);
+
+        const carY = H - 70;
+        racing.obstacles.forEach(o => {
+          if (o.lane === racing.lane && Math.abs(o.y - carY) < 34) {
+            racing.running = false;
+            showToast(`💥 충돌! 최종 점수: ${racing.score}`);
+          }
+        });
+        racing.coins = racing.coins.filter(co => {
+          if (co.lane === racing.lane && Math.abs(co.y - carY) < 34) {
+            racing.score += 150;
+            return false;
+          }
+          return co.y < H + 40;
+        });
+        racing.obstacles = racing.obstacles.filter(o => o.y < H + 40);
+        document.getElementById('racingScoreBadge').textContent = `거리/점수: ${racing.score}`;
+      }
+
+      const laneCenter = (l) => trackX + (trackW / 3) * (l + 0.5);
+      ctx.font = '28px sans-serif';
+      ctx.textAlign = 'center';
+
+      racing.obstacles.forEach(o => ctx.fillText('🚧', laneCenter(o.lane), o.y));
+      racing.coins.forEach(co => ctx.fillText('🪙', laneCenter(co.lane), co.y));
+      ctx.fillText('🏎️', laneCenter(racing.lane), H - 62);
+    }
+
+    // ==========================================
+    // 6. 미니 아케이드
+    // ==========================================
+    const arcade = {mode:'stairs', score:0, stepX:0, dir:1, path:[0], row:0, cars:[], running:false, dead:false, time:5, last:0, birdY:180, birdVy:0, pipes:[], jump:0};
+    function arcadeHUD(){document.getElementById('arcadeScoreBadge').textContent=`점수: ${arcade.score} · 최고: ${safeGet('spr_best_'+arcade.mode)||0}`;}
+    function arcadeFail(msg){arcade.dead=true; arcade.running=false; safeSet('spr_best_'+arcade.mode, String(Math.max(arcade.score,Number(safeGet('spr_best_'+arcade.mode)||0)))); arcadeHUD(); showToast(msg);}
+    function extendPath(){while(arcade.path.length<arcade.row+12){let x=arcade.path.at(-1); arcade.path.push(x+(x>=3?-1:x<=-3?1:Math.random()<.55?1:-1));}}
+    function resetArcade(){Object.assign(arcade,{mode:document.getElementById('arcadeModeSelect').value,score:0,stepX:0,dir:1,path:[0],row:0,cars:[],running:false,dead:false,time:5,last:0,birdY:180,birdVy:0,pipes:[],jump:0});extendPath();
+      const cross=arcade.mode==='crossy'; document.getElementById('arcadeAction1Btn').textContent=cross?'◀ 왼쪽 이동':arcade.mode==='stairs'?'◀ 왼쪽 계단 (←)':'🐤 점프 (Space)';document.getElementById('arcadeAction2Btn').textContent=cross?'▲ 전진':arcade.mode==='stairs'?'오른쪽 계단 (→) ▶':'🐤 점프'; document.getElementById('arcadeRightBtn').classList.toggle('hidden',!cross);arcadeHUD();drawArcade();}
+    function road(r){return r>0&&r%5!==0;}
+    function vehicles(r,t){if(!road(r))return [];let d=r%2?1:-1, speed=.95+(r%4)*.25+Math.min(r*.015,1.5);return [0,1,2].map(i=>({x:((d*t*speed+i*3.8+r*1.73)%12+12)%12-6, color:['#ef4444','#38bdf8','#fbbf24'][(r+i)%3],d}));}
+    function arcadeAction(type){if(arcade.dead)return; arcade.running=true; arcade.last=performance.now();
+      if(arcade.mode==='stairs'){if(type!==1&&type!==2&&type!==3)return;{arcade.dir=type===1?-1:1;let next=arcade.stepX+arcade.dir;if(next!==arcade.path[arcade.row+1]){arcadeFail('잘못된 방향! 다시 도전하세요.');return;}arcade.stepX=next;arcade.row++;arcade.score++;arcade.time=Math.min(5,arcade.time+.55);arcade.jump=1;extendPath();}}
+      else if(arcade.mode==='crossy'){if(type===1)arcade.stepX=Math.max(-4,arcade.stepX-1);else if(type===3)arcade.stepX=Math.min(4,arcade.stepX+1);else if(type===4)arcade.row=Math.max(0,arcade.row-1);else{arcade.row++;arcade.score=Math.max(arcade.score,arcade.row);}arcade.jump=1;}
+      else arcade.birdVy=-6.5; arcadeHUD();}
+    function drawArcade(){const c=document.getElementById('arcadeCanvas');if(!c)return;const W=c.width,H=c.height,ctx=c.getContext('2d');if(W<1||H<1)return;let now=performance.now(),dt=arcade.last?Math.min(.05,(now-arcade.last)/1000):0;arcade.last=now;let t=now/1000;arcade.jump=Math.max(0,arcade.jump-dt*5);
+      const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#12275b');sky.addColorStop(.55,'#547fba');sky.addColorStop(1,'#f7b78b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+      function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h);}
+      function poly(points,col){ctx.fillStyle=col;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
+      for(let i=0;i<12;i++){let x=(i*137)%W;ctx.fillStyle='#ffffff22';ctx.beginPath();ctx.ellipse(x,H*.14+(i%3)*30,55,12,0,0,Math.PI*2);ctx.fill();}
+      function character(x,y,emoji){ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(x,y+5,17,5,0,0,Math.PI*2);ctx.fill();ctx.font='32px sans-serif';ctx.textAlign='center';ctx.fillText(emoji,x,y-Math.sin(arcade.jump*Math.PI)*16);}
+      if(arcade.mode==='stairs'){if(arcade.running&&!arcade.dead){arcade.time-=dt;if(arcade.time<=0)arcadeFail('시간 초과!');}const dx=Math.min(62,W/9),dy=43,base=H-65;for(let j=9;j>=-1;j--){let i=arcade.row+j;if(i<0)continue;let x=W/2+(arcade.path[i]-arcade.stepX)*dx,y=base-j*dy;let w=dx*.9;poly([[x-w/2,y],[x-w/2+12,y-10],[x+w/2+12,y-10],[x+w/2,y]],'#b8d9ff');rect(x-w/2,y,w,16,'#4765aa');poly([[x+w/2,y],[x+w/2+12,y-10],[x+w/2+12,y+6],[x+w/2,y+16]],'#273d79');}character(W/2,base-4,getMyChar().emoji);ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText(arcade.dir===1?'→':'←',W/2,base-48);rect(18,18,W-36,9,'#172554');rect(18,18,(W-36)*Math.max(0,arcade.time)/5,9,'#fbbf24');}
+      else if(arcade.mode==='crossy'){let cell=Math.min(W/10,65),rh=56,base=H-86;for(let j=7;j>=-2;j--){let r=arcade.row+j,y=base-j*rh;rect(0,y-rh/2,W,rh,road(r)?'#343d4b':(r%2?'#459956':'#397e48'));if(road(r)){rect(0,y-rh/2,W,3,'#d1d5db');for(let x=0;x<W;x+=44)rect(x,y,23,2,'#f9e9b5');for(let v of vehicles(r,t)){let x=W/2+v.x*cell;ctx.fillStyle='#0005';drawRoundRect(ctx,x-cell*.64,y-12,cell*1.35,27,7);ctx.fill();ctx.fillStyle=v.color;drawRoundRect(ctx,x-cell*.65,y-17,cell*1.3,27,6);ctx.fill();rect(x-cell*.25,y-13,cell*.45,19,'#b6e2f7');rect(x+v.d*cell*.54-3,y-11,5,6,'#fff4aa');}}else{for(let k=0;k<8;k++){let x=(k*109+r*31)%W;rect(x,y+13,3,7,'#94c76d');}}}character(W/2+arcade.stepX*cell,base+12,'🐔');if(arcade.running&&!arcade.dead&&vehicles(arcade.row,t).some(v=>Math.abs(v.x-arcade.stepX)<.78))arcadeFail('차량 충돌! 다시 도전하세요.');}
+      else {if(!arcade.pipes.length)arcade.pipes=[{x:W*.85,gapY:H*.5,passed:false}];if(arcade.running&&!arcade.dead){arcade.birdVy+=dt*21;arcade.birdY+=arcade.birdVy*dt*60;if(arcade.birdY<15||arcade.birdY>H-20)arcadeFail('충돌!');}for(let p of arcade.pipes){if(arcade.running&&!arcade.dead)p.x-=dt*165;if(p.x<-60){p.x=W+50;p.gapY=90+Math.random()*Math.max(1,H-180);p.passed=false;}let gap=72;rect(p.x,0,48,p.gapY-gap,'#188653');rect(p.x,p.gapY+gap,48,H,'#188653');rect(p.x-4,p.gapY-gap-14,56,14,'#55c77a');rect(p.x-4,p.gapY+gap,56,14,'#55c77a');if(arcade.running&&!arcade.dead&&p.x<137&&p.x+48>103&&Math.abs(arcade.birdY-p.gapY)>gap-15)arcadeFail('파이프 충돌!');if(arcade.running&&!arcade.dead&&!p.passed&&p.x+48<105){p.passed=true;arcade.score++;arcadeHUD();}}character(120,arcade.birdY,'🐤');}
+      if(!arcade.running){rect(0,H/2-43,W,86,'#08152ac9');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 25px sans-serif';ctx.fillText(arcade.dead?'GAME OVER':'READY?',W/2,H/2-6);ctx.font='14px sans-serif';ctx.fillText(arcade.dead?'다시 시작 버튼으로 재도전':arcade.mode==='stairs'?'← 왼쪽 계단 · → 오른쪽 계단':arcade.mode==='crossy'?'← → 이동 · ↑ 전진 · ↓ 후진':'Space 점프',W/2,H/2+23);}
+    }
+
+    // ==========================================
+    // 7. 루미큐브
+    // ==========================================
+    const RUMMI_COLORS = [
+      { key: 'red', hex: '#ef4444' },
+      { key: 'blue', hex: '#38bdf8' },
+      { key: 'amber', hex: '#f59e0b' },
+      { key: 'emerald', hex: '#10b981' }
+    ];
+    const rummi = {
+      hand: [],
+      selected: new Set(),
+      tableSets: []
+    };
+
+    function initRummikub() {
+      rummi.hand = [];
+      rummi.selected.clear();
+      rummi.tableSets = [];
+      for (let i = 0; i < 14; i++) {
+        rummi.hand.push(createRandomRummiTile());
+      }
+      renderRummikub();
+    }
+
+    function createRandomRummiTile() {
+      const col = RUMMI_COLORS[Math.floor(Math.random() * RUMMI_COLORS.length)];
+      return {
+        id: 't_' + Math.random().toString(36).slice(2, 9),
+        num: 1 + Math.floor(Math.random() * 13),
+        color: col.key,
+        hex: col.hex
+      };
+    }
+
+    function isValidRummiSet(tiles) {
+      if (tiles.length < 3) return false;
+      const sameNum = tiles.every(t => t.num === tiles[0].num);
+      const uniqueColors = new Set(tiles.map(t => t.color)).size === tiles.length;
+      if (sameNum && uniqueColors) return true;
+
+      const sameColor = tiles.every(t => t.color === tiles[0].color);
+      if (sameColor) {
+        const nums = tiles.map(t => t.num).sort((a, b) => a - b);
+        for (let i = 1; i < nums.length; i++) {
+          if (nums[i] !== nums[i - 1] + 1) return false;
+        }
+        return true;
+      }
+      return false;
+    }
+
+    function renderRummikub() {
+      const handEl = document.getElementById('rummiHandArea');
+      const tableEl = document.getElementById('rummiTableArea');
+      const countEl = document.getElementById('rummiHandCount');
+      if (!handEl || !tableEl) return;
+
+      if (countEl) countEl.textContent = `${rummi.hand.length}장 보유`;
+      handEl.innerHTML = '';
+      rummi.hand.forEach(tile => {
+        const sel = rummi.selected.has(tile.id);
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = `w-11 h-14 rounded-xl bg-slate-100 flex flex-col items-center justify-center font-black shadow transition ${
+          sel ? '-translate-y-2 ring-4 ring-amber-400' : 'hover:-translate-y-1'
+        }`;
+        el.style.color = tile.hex;
+        el.innerHTML = `<span class="text-base">${tile.num}</span><span class="w-2 h-2 rounded-full mt-1" style="background:${tile.hex}"></span>`;
+        el.onclick = () => {
+          if (rummi.selected.has(tile.id)) rummi.selected.delete(tile.id);
+          else rummi.selected.add(tile.id);
+          renderRummikub();
+        };
+        handEl.appendChild(el);
+      });
+
+      tableEl.innerHTML = '';
+      if (!rummi.tableSets.length) {
+        tableEl.innerHTML = '<span class="text-xs text-slate-500">아직 등록된 조합이 없습니다. 3장 이상 선택해 등록해 보세요!</span>';
+      } else {
+        rummi.tableSets.forEach(set => {
+          const group = document.createElement('div');
+          group.className = 'flex gap-1 p-2 rounded-xl bg-slate-900 border border-slate-700';
+          set.forEach(t => {
+            const chip = document.createElement('div');
+            chip.className = 'w-9 h-12 rounded-lg bg-slate-100 flex items-center justify-center font-black text-sm';
+            chip.style.color = t.hex;
+            chip.textContent = t.num;
+            group.appendChild(chip);
+          });
+          tableEl.appendChild(group);
+        });
+      }
+    }
+
+    // ==========================================
+    // 8. 이벤트 바인딩 및 애니메이션 루프
+    // ==========================================
+    function bindAllEvents() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab, false));
+      });
+
+      document.getElementById('joinRoomBtn').addEventListener('click', () => {
+        const raw = document.getElementById('roomCodeInput').value.trim().toUpperCase();
+        if (!/^[A-Z0-9_-]{3,10}$/.test(raw)) { showToast("방 코드는 영문/숫자 3~10자입니다."); return; }
+        if(window.cloudSync) window.cloudSync.leave().catch(()=>{});
+        state.left=false; state.ready=false; Object.assign(party,{host:null,banned:{},game:null}); state.roomCode = raw;
+        connectLocalChannel(state.roomCode);
+        if (window.cloudSync && window.cloudSync.connectRoom) {
+          window.cloudSync.connectRoom(state.roomCode);
+        }
+        showToast(`방 코드 [${state.roomCode}]에 입장 및 동기화되었습니다!`);
+      });
+
+      document.getElementById('copyRoomBtn').addEventListener('click', () => {
+        copyTextFallback(state.roomCode);
+        showToast(`방 코드 [${state.roomCode}]가 복사되었습니다!`);
+      });
+
+      document.getElementById('saveProfileBtn').addEventListener('click', () => {
+        const nick = document.getElementById('nicknameInput').value.trim();
+        if (nick) {
+          state.nickname = nick; safeSet('spr_nickname',nick);
+          upsertSelf(true);
+          drawMarble2D();
+          showToast('닉네임이 적용되었습니다!');
+        }
+      });
+
+      document.getElementById('chatForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('chatInput');
+        sendChatMessage(inp.value);
+        inp.value = '';
+      });
+
+      // 모두의마블
+      document.getElementById('rollDiceBtn').addEventListener('click', rollDiceTurn);
+      document.getElementById('resetMarbleBtn').addEventListener('click', resetMarbleGame);
+
+      // 액션퍼즐
+      document.getElementById('startPuzzleBtn').addEventListener('click', startPuzzle);
+      document.getElementById('puzzleLeftBtn').addEventListener('click', () => answerPuzzle('left'));
+      document.getElementById('puzzleRightBtn').addEventListener('click', () => answerPuzzle('right'));
+
+      // 레이싱
+      document.getElementById('startRacingBtn').addEventListener('click', startRacing);
+      document.getElementById('raceLeftBtn').addEventListener('click', () => { racing.lane = Math.max(0, racing.lane - 1); drawRacing(); });
+      document.getElementById('raceRightBtn').addEventListener('click', () => { racing.lane = Math.min(2, racing.lane + 1); drawRacing(); });
+
+      // 아케이드
+      document.getElementById('arcadeModeSelect').addEventListener('change', resetArcade);
+      document.getElementById('resetArcadeBtn').addEventListener('click', resetArcade);
+      document.getElementById('arcadeAction1Btn').addEventListener('click', () => arcadeAction(1));
+      document.getElementById('arcadeAction2Btn').addEventListener('click', () => arcadeAction(2));
+
+      // 루미큐브
+      document.getElementById('rummiSortBtn').addEventListener('click', () => {
+        rummi.hand.sort((a, b) => a.num - b.num);
+        renderRummikub();
+      });
+      document.getElementById('rummiDrawBtn').addEventListener('click', () => {
+        rummi.hand.push(createRandomRummiTile());
+        rummi.selected.clear();
+        renderRummikub();
+      });
+      document.getElementById('rummiResetBtn').addEventListener('click', initRummikub);
+      document.getElementById('rummiPlayBtn').addEventListener('click', () => {
+        const picked = rummi.hand.filter(t => rummi.selected.has(t.id));
+        if (!isValidRummiSet(picked)) {
+          showToast('같은 숫자(다른 색) 또는 연속 숫자(같은 색) 3장 이상 선택하세요!');
           return;
         }
-        miniLocal.fish.reel += 35;
-        if (miniLocal.fish.reel >= 100) {
-          miniLocal.fish.caughtCount += 1;
-          miniLocal.fish.reel = 0;
-          miniLocal.fish.bite = false;
-          miniLocal.fish.msg = `🎉 월척! 현재 ${miniLocal.fish.caughtCount}마리 잡았습니다! 다음 입질을 기다리거나 정산하세요.`;
-          setTimeout(() => {
-            if (state.island.miniStage === 'fish') {
-              miniLocal.fish.bite = true;
-              miniLocal.fish.msg = '❗ 또 입질이 왔습니다! 위로 당기세요!';
-              updateMiniStageUI();
-            }
-          }, 1200);
-        } else {
-          miniLocal.fish.msg = `당기는 중... 릴 게이지 ${miniLocal.fish.reel}%`;
-        }
-        updateMiniStageUI();
-      };
-      $('btnPullFish').onclick = pullAction;
-      const zone = $('fishPullZone');
-      zone.addEventListener('pointerdown', (e) => { miniLocal.dragStartY = e.clientY; });
-      zone.addEventListener('pointerup', (e) => {
-        if (miniLocal.dragStartY !== null && miniLocal.dragStartY - e.clientY > 18) {
-          pullAction();
-        }
-        miniLocal.dragStartY = null;
+        rummi.tableSets.push(picked);
+        rummi.hand = rummi.hand.filter(t => !rummi.selected.has(t.id));
+        rummi.selected.clear();
+        renderRummikub();
+        showToast('✅ 루미큐브 조합 등록 성공!');
       });
-      $('btnSettleMini').onclick = settleAndCloseMiniStage;
-      return;
-    }
 
-    if (st === 'wood') {
-      const w = miniLocal.wood;
-      box.innerHTML = `
-        <div class="stage-overlay">
-          <div class="row" style="justify-content:space-between;">
-            <strong>🪓 나무 패기 스테이지 (Space 또는 버튼 클릭)</strong>
-            <button id="btnSettleMini" class="btn-green" style="padding:5px 10px; font-size:0.8rem;">✅ 채집 완료 & 정산 (${w.choppedCount}개)</button>
-          </div>
-          <div class="stage-banner" style="margin-top:8px;">${w.msg}</div>
-          <div class="chop-track">
-            <div class="crit-zone"></div>
-            <div id="strikeCursor" class="strike-cursor" style="left:calc(${w.pos}% - 5px);"></div>
-          </div>
-          <button id="btnChopHit" class="btn-amber">🪓 도끼질 타격!</button>
-        </div>
-      `;
-      $('btnChopHit').onclick = triggerWoodHit;
-      $('btnSettleMini').onclick = settleAndCloseMiniStage;
-      return;
-    }
-
-    if (st === 'coconut') {
-      const c = miniLocal.coconut;
-      box.innerHTML = `
-        <div class="stage-overlay">
-          <div class="row" style="justify-content:space-between;">
-            <strong>🌴 코코넛 열매 따기 스테이지</strong>
-            <button id="btnSettleMini" class="btn-green" style="padding:5px 10px; font-size:0.8rem;">✅ 채집 완료 & 정산 (${c.harvestedCount}개)</button>
-          </div>
-          <div class="stage-banner" style="margin-top:8px;">${c.msg}</div>
-          <div class="coconut-grid">
-            ${c.slots.map((sl, i) => `
-              <div class="coconut-slot" data-cidx="${i}">
-                <div>${sl.icon}</div>
-                <small>${sl.label}</small>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-      box.querySelectorAll('.coconut-slot').forEach(slotEl => {
-        slotEl.onclick = () => {
-          const i = Number(slotEl.dataset.cidx);
-          const item = miniLocal.coconut.slots[i];
-          if (!item) return;
-          if (item.kind === 'bug') {
-            miniLocal.coconut.msg = '🐛 벌레 열매를 건드렸어요! 조심하세요.';
-          } else {
-            const gain = item.kind === 'gold' ? 2 : 1;
-            miniLocal.coconut.harvestedCount += gain;
-            miniLocal.coconut.msg = `🥥 ${item.label} 코코넛 +${gain}개 수확! (누적 ${miniLocal.coconut.harvestedCount}개)`;
-          }
-          spawnCoconutSlots();
-          updateMiniStageUI();
-        };
+      window.addEventListener('keydown', (e) => {
+        if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+        if (state.activeTab === 'arcade') {
+          if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ','Enter'].includes(e.key)) { e.preventDefault(); if(e.key==='Enter'){resetArcade();return;} if(arcade.mode==='stairs'){if(e.key==='ArrowLeft')arcadeAction(1);else if(e.key==='ArrowRight')arcadeAction(3);return;} if(arcade.mode==='flappy')arcadeAction(2); else if(e.key==='ArrowLeft')arcadeAction(1); else if(e.key==='ArrowRight')arcadeAction(3); else if(e.key==='ArrowDown'&&arcade.mode==='crossy')arcadeAction(4); else if(e.key==='ArrowUp'||e.key===' ')arcadeAction(2); }
+        } else if (state.activeTab === 'puzzle') {
+          if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') answerPuzzle('left');
+          if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') answerPuzzle('right');
+        } else if (state.activeTab === 'racing') {
+          if (e.key === 'ArrowLeft') racing.lane = Math.max(0, racing.lane - 1);
+          if (e.key === 'ArrowRight') racing.lane = Math.min(2, racing.lane + 1);
+        }
       });
-      $('btnSettleMini').onclick = settleAndCloseMiniStage;
+
+      window.addEventListener('resize', () => {
+        if (state.activeTab === 'marble') { resizeCanvas('marbleCanvas'); drawMarble2D(); }
+        if (state.activeTab === 'puzzle') { resizeCanvas('puzzleCanvas'); drawPuzzle(); }
+        if (state.activeTab === 'racing') { resizeCanvas('racingCanvas'); drawRacing(); }
+        if (state.activeTab === 'arcade') { resizeCanvas('arcadeCanvas'); drawArcade(); }
+      });
     }
-  }
 
-  function triggerWoodHit() {
-    if (state.island.miniStage !== 'wood') return;
-    const p = miniLocal.wood.pos;
-    if (p >= 38 && p <= 62) {
-      miniLocal.wood.choppedCount += 2;
-      miniLocal.wood.critCount += 1;
-      miniLocal.wood.msg = `⚡ 크리티컬 명중! 통나무 +2개 (총 ${miniLocal.wood.choppedCount}개)`;
-    } else {
-      miniLocal.wood.choppedCount += 1;
-      miniLocal.wood.msg = `🪓 나무 타격! 통나무 +1개 (총 ${miniLocal.wood.choppedCount}개)`;
-    }
-    updateMiniStageUI();
-  }
-
-  function bindCatchmindEvents(isDrawer) {
-    const canvas = $('catchCanvas');
-    if (!canvas) return;
-
-    document.querySelectorAll('.swatch').forEach(btn => {
-      btn.onclick = () => {
-        brush.eraser = false;
-        brush.color = btn.dataset.color;
-        renderGameViewport();
-      };
-    });
-    $('brushSize')?.addEventListener('change', (e) => {
-      brush.size = Number(e.target.value);
-    });
-    $('btnEraser')?.addEventListener('click', () => {
-      brush.eraser = !brush.eraser;
-      renderGameViewport();
-    });
-    $('btnClearCanvas')?.addEventListener('click', () => {
-      state.catchmind.strokes = [];
-      redrawCatchmindCanvas();
-      broadcast({ type: 'CLEAR_CANVAS' });
-    });
-
-    if (!isDrawer) return;
-
-    const getPos = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const sx = canvas.width / rect.width;
-      const sy = canvas.height / rect.height;
-      return {
-        x: (e.clientX - rect.left) * sx,
-        y: (e.clientY - rect.top) * sy
-      };
-    };
-
-    canvas.onpointerdown = (e) => {
-      brush.drawing = true;
-      const pt = getPos(e);
-      brush.currentStroke = {
-        color: brush.eraser ? '#ffffff' : brush.color,
-        width: brush.eraser ? brush.size * 2.5 : brush.size,
-        points: [pt]
-      };
-    };
-
-    canvas.onpointermove = (e) => {
-      if (!brush.drawing || !brush.currentStroke) return;
-      const pt = getPos(e);
-      const prev = brush.currentStroke.points[brush.currentStroke.points.length - 1];
-      brush.currentStroke.points.push(pt);
-      drawSegment(canvas.getContext('2d'), prev, pt, brush.currentStroke.color, brush.currentStroke.width);
-    };
-
-    const finishStroke = () => {
-      if (!brush.drawing || !brush.currentStroke) return;
-      brush.drawing = false;
-      const st = brush.currentStroke;
-      brush.currentStroke = null;
-      if (st.points.length > 0) {
-        state.catchmind.strokes.push(st);
-        broadcast({ type: 'DRAW_STROKE', stroke: st });
+    function mainAnimationLoop() {
+      if (state.activeTab === 'marble' && (marble.particles.length > 0 || marble.moneyPopupTimer > 0 || marble.bannerTimer > 0 || marble.shake > 0.2)) {
+        drawMarble2D();
       }
-    };
-
-    canvas.onpointerup = finishStroke;
-    canvas.onpointerleave = finishStroke;
-  }
-
-  function drawSegment(ctx, a, b, color, width) {
-    ctx.save();
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function appendStrokeToCanvas(stroke) {
-    const canvas = $('catchCanvas');
-    if (!canvas || !stroke || !stroke.points?.length) return;
-    const ctx = canvas.getContext('2d');
-    if (stroke.points.length === 1) {
-      const p = stroke.points[0];
-      drawSegment(ctx, p, { x: p.x + 0.5, y: p.y + 0.5 }, stroke.color, stroke.width);
-      return;
+      if (state.activeTab === 'racing' && racing.running) {
+        drawRacing();
+      }
+      if (state.activeTab === 'arcade') {
+        drawArcade();
+      }
+      requestAnimationFrame(mainAnimationLoop);
     }
-    for (let i = 1; i < stroke.points.length; i++) {
-      drawSegment(ctx, stroke.points[i - 1], stroke.points[i], stroke.color, stroke.width);
+
+    // WebGL view: original game simulation remains authoritative.
+    const views3 = {};
+    function view3(id) {
+      if (!window.THREE) return null;
+      if (views3[id]) return views3[id];
+      try {
+        const original=document.getElementById(id), parent=original.parentElement;
+        const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+        renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+        renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+        renderer.domElement.style.cssText='position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);pointer-events:none;z-index:1;border-radius:12px';
+        parent.style.position='relative'; parent.appendChild(renderer.domElement);
+        const scene=new THREE.Scene(); scene.background=new THREE.Color('#8bbce8');
+        scene.add(new THREE.HemisphereLight(0xeaf6ff,0x51506e,2.0));
+        const light=new THREE.DirectionalLight(0xffefd2,2.6);light.position.set(-12,25,14);light.castShadow=true;light.shadow.mapSize.set(1024,1024);Object.assign(light.shadow.camera,{left:-25,right:25,top:25,bottom:-25,near:0.5,far:80});scene.add(light);
+        const group=new THREE.Group();scene.add(group);
+        const camera=new THREE.PerspectiveCamera(42,1,.1,150);
+        const hud=document.createElement('div');hud.style.cssText='position:absolute;left:18px;top:18px;z-index:2;pointer-events:none;color:white;background:#10213cdd;padding:8px 12px;border-radius:10px;font:bold 13px sans-serif;white-space:pre-line';parent.appendChild(hud);
+        return views3[id]={renderer,scene,group,camera,hud,original,cache:new Map()};
+      } catch(e){console.warn('WebGL fallback',e);return views3[id]=false;}
     }
-  }
-
-  function redrawCatchmindCanvas() {
-    const canvas = $('catchCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    state.catchmind.strokes.forEach(appendStrokeToCanvas);
-  }
-
-  function renderAll() {
-    const inRoom = Boolean(state.roomCode);
-    $('roomInfoBar').classList.toggle('hidden', !inRoom);
-    $('btnLeaveRoom').classList.toggle('hidden', !inRoom);
-    $('roomStage').classList.toggle('hidden', !inRoom && !state.soloIsland);
-
-    $('activeRoomCode').textContent = state.roomCode || '-';
-    $('hostBadge').textContent = state.soloIsland ? '🏝️ 솔로 모드' : state.isHost ? '👑 방장' : '👥 참여자';
-
-    renderModeGrid();
-    renderPlayers();
-    renderGameViewport();
-    renderLogs();
-  }
-
-  setInterval(() => {
-    if (state.island.miniStage === 'wood') {
-      miniLocal.wood.pos += miniLocal.wood.dir * 3.2;
-      if (miniLocal.wood.pos >= 94) { miniLocal.wood.pos = 94; miniLocal.wood.dir = -1; }
-      if (miniLocal.wood.pos <= 6) { miniLocal.wood.pos = 6; miniLocal.wood.dir = 1; }
-      const curEl = $('strikeCursor');
-      if (curEl) curEl.style.left = `calc(${miniLocal.wood.pos}% - 5px)`;
+    function shape3(v,key,x,y,z,w,h,d,color,kind='box'){
+      let m=v.cache.get(key); const sig=[w,h,d,color,kind].join(',');
+      if(!m||m.userData.sig!==sig){if(m){v.group.remove(m);m.geometry.dispose();m.material.dispose();}const geo=kind==='sphere'?new THREE.SphereGeometry(.5,12,8):kind==='cylinder'?new THREE.CylinderGeometry(.5,.5,1,16):new THREE.BoxGeometry(1,1,1);m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.72}));m.scale.set(w,h,d);m.castShadow=true;m.receiveShadow=true;m.userData.sig=sig;v.group.add(m);v.cache.set(key,m);}
+      m.visible=true;m.position.set(x,y,z);return m;
     }
-  }, 30);
-
-  tickTimer = setInterval(() => {
-    if (!state.activeGame) return;
-    state.timeLeft = Math.max(0, state.timeLeft - 1);
-    const pill = document.querySelector('.timer-pill');
-    if (pill) {
-      pill.textContent = `⏱ ${state.timeLeft}초`;
-      pill.classList.toggle('urgent', state.timeLeft <= 5);
+    function avatar3(v,key,x,y,z,color='#f8fafc'){
+      shape3(v,key+'body',x,y+.42,z,.68,.8,.62,color,'sphere');shape3(v,key+'head',x,y+.95,z,.65,.65,.65,color,'sphere');
+      for(const i of [-1,1]){shape3(v,key+'eye'+i,x+i*.14,y+1.02,z+.29,.08,.12,.08,'#142033','sphere');shape3(v,key+'foot'+i,x+i*.19,y+.06,z+.05,.24,.17,.35,'#f5a742');}
+      shape3(v,key+'beak',x,y+.91,z+.36,.22,.13,.23,'#ffad32');
     }
-    if (state.timeLeft === 0 && state.isHost) {
-      advanceTurn('⏰ 시간 초과! 다음 턴으로 넘어갑니다.');
+    function car3(v,k,x,z,c,y=.1){shape3(v,k+'base',x,y+.28,z,1.35,.5,.82,c);shape3(v,k+'roof',x-.1,y+.65,z,.72,.34,.72,'#c4e5ff');for(let i of [-1,1])for(let j of [-1,1])shape3(v,k+i+','+j,x+i*.43,y+.13,z+j*.43,.28,.28,.19,'#172033','sphere');}
+    function render3(id){
+      const v=view3(id);if(!v||!v.original.parentElement.clientWidth)return;
+      const W=v.original.width,H=v.original.height;if(!W||!H)return;
+      for(const m of v.cache.values())m.visible=false;
+      const b=(...args)=>shape3(v,...args);const cam=v.camera;
+      if(id==='marbleCanvas'){
+        b('base',0,-.45,0,15.5,.8,15.5,'#243657');b('center',0,0,0,10.5,.15,10.5,'#527ea0');
+        const rect=getTileRects(700,700);const pos=i=>[(rect[i].x+rect[i].w/2-350)/44,(rect[i].y+rect[i].h/2-350)/44];
+        BOARD_TILES.forEach((t,i)=>{let [x,z]=pos(i),lv=marble.levels[i]||0; b('tile'+i,x,.02,z,1.85,.24,1.85,t.color);if(lv){let col=marble.owners[i]==='player'?'#3ac7ff':'#fb7185';b('building'+i,x,.15+lv*.45,z,.95,lv*.9,.95,col);for(let f=0;f<lv*2;f++)b('window'+i+'_'+f,x,.4+f*.4,z+.49,.63,.13,.04,'#e9f8ff');if(lv===3)b('spire'+i,x,3.15,z,.16,.7,.16,'#ffd34f');}});
+        for(const [k,i,col] of [['me',marble.playerPos,getMyChar().color],['ai',marble.aiPos,'#fa7185']]){let [x,z]=pos(i);avatar3(v,k,x+(k==='me'?-.35:.35),.2,z+.4,col);}
+        for(let i=0;i<2;i++){let d=b('dice'+i,(i-.5)*1.6,.65,0,1.1,1.1,1.1,'#fff');d.rotation.y=marble.rolling?performance.now()/120:0;}
+        cam.position.set(0,22,18);cam.lookAt(0,0,0);v.hud.textContent='🎲 '+marble.lastDice.join(' + ')+'\n'+BOARD_TILES[marble.playerPos].name+' · '+marble.playerMoney.toLocaleString()+'만';
+        // Keep city names and detailed HUD visible in original view through a toggle.
+      }else if(id==='racingCanvas'){
+        b('road',0,-.2,-18,9,.4,55,'#343d54');for(let i of [-1,1]){b('side'+i,i*6,-.4,-18,3,.7,55,'#6da97d');for(let j=0;j<14;j++){let z=-j*4+(racing.roadOffset/35)%4;b('dash'+i+'_'+j,i*1.5,.03,z,.1,.035,1.7,'#fff');b('tower'+i+'_'+j,i*8,2,z,2,4+(j%4),2,'#527f9e');}}
+        let lane=l=>(l-1)*3;let z=y=>(y-(H-70))/H*34;for(const [i,o] of racing.obstacles.entries())b('obs'+i,lane(o.lane),.55,z(o.y),1.8,1.1,.8,'#f57342');for(const [i,o] of racing.coins.entries())b('coin'+i,lane(o.lane),.65,z(o.y),.48,.48,.48,'#ffce38','sphere');car3(v,'racer',lane(racing.lane),0,'#35b8ff');cam.position.set(0,5.2,9);cam.lookAt(0,.3,-13);v.hud.textContent='🏎️ '+racing.score+'점';
+      }else if(arcade.mode==='stairs'){
+        for(let j=-1;j<11;j++){let i=arcade.row+j;if(i<0||arcade.path[i]===undefined)continue;b('step'+j,(arcade.path[i]-arcade.stepX)*1.45,j*.85,-j*.35,1.3,.5,1.65,j===0?'#ffd166':'#608fe8');}avatar3(v,'hero',0,.3+Math.sin(arcade.jump*Math.PI)*.55,0,getMyChar().color);cam.position.set(0,5,11);cam.lookAt(0,3,-1.5);v.hud.textContent='← / →  계단 오르기\n남은 시간 '+Math.max(0,arcade.time).toFixed(1)+'초';
+      }else if(arcade.mode==='crossy'){
+        for(let j=-2;j<9;j++){let r=arcade.row+j;b('row'+j,0,-.18,-j*1.45,14,.35,1.43,road(r)?'#434a56':'#57a35c');if(road(r)){for(let k=-6;k<7;k++)b('mark'+j+'_'+k,k,.012,-j*1.45,.5,.025,.06,'#f7e4b3');for(const [i,o] of vehicles(r,performance.now()/1000).entries())car3(v,'car'+j+'_'+i,o.x,-j*1.45,o.color);}else for(let k of [-6,6]){b('tree'+j+k,k,.7,-j*1.45,.25,1.4,.25,'#83573a');b('leaf'+j+k,k,1.5,-j*1.45,1,1.4,1,'#267d46','sphere');}}
+        avatar3(v,'hero',arcade.stepX,.08+Math.sin(arcade.jump*Math.PI)*.35,0,'#fff4dd');cam.position.set(7,12,12);cam.lookAt(0,0,-4);v.hud.textContent='↑ 전진 · ↓ 후진 · ← → 이동';
+      }else{
+        const scale=12/H;for(const [i,p] of arcade.pipes.entries()){let x=(p.x-W/2)*scale,top=(p.gapY-72)*scale,bot=(H-p.gapY-72)*scale;if(top>0)b('top'+i,x,6-top/2,0,48*scale,top,1.2,'#31a75b');if(bot>0)b('bot'+i,x,-6+bot/2,0,48*scale,bot,1.2,'#31a75b');}avatar3(v,'bird',(120-W/2)*scale,6-arcade.birdY*scale-.5,0,'#ffd649');cam.position.set(0,0,Math.max(17,W/H*17));cam.lookAt(0,0,0);v.hud.textContent='Space · 점프';
+      }
+      if(id==='arcadeCanvas'&&!arcade.running)v.hud.textContent+='\n'+(arcade.dead?'GAME OVER · Enter 재시작':'READY · 방향키로 시작');
+      const ww=v.original.parentElement.clientWidth-16,hh=v.original.parentElement.clientHeight-16;if(ww<1||hh<1)return;if(v.w!==ww||v.h!==hh){v.renderer.setSize(ww,hh,false);v.w=ww;v.h=hh;cam.aspect=ww/hh;cam.updateProjectionMatrix();}v.renderer.render(v.scene,cam);
     }
-  }, 1000);
+    let use3D=true;
+    const origMarble=drawMarble2D,origRace=drawRacing,origArcade=drawArcade;
+    drawMarble2D=function(){origMarble();if(use3D&&state.activeTab==='marble')render3('marbleCanvas');};
+    drawRacing=function(){origRace();if(use3D&&state.activeTab==='racing')render3('racingCanvas');};
+    drawArcade=function(){origArcade();if(use3D&&state.activeTab==='arcade')render3('arcadeCanvas');};
+    window.addEventListener('DOMContentLoaded',()=>{const btn=document.createElement('button');btn.textContent='3D / 2D 전환';btn.className='px-3 py-2 rounded-xl bg-indigo-600 text-xs font-bold';document.querySelector('nav').appendChild(btn);btn.onclick=()=>{use3D=!use3D;for(const v of Object.values(views3))if(v){v.renderer.domElement.style.display=use3D?'':'none';v.hud.style.display=use3D?'':'none';}if(use3D){if(state.activeTab==='marble')drawMarble2D();if(state.activeTab==='racing')drawRacing();if(state.activeTab==='arcade')drawArcade();}};});
 
-  document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && state.island.miniStage === 'wood') {
-      e.preventDefault();
-      triggerWoodHit();
+
+    const party={host:null,banned:{},game:null};
+    const words={동물:'강아지 고양이 토끼 사자 호랑이 코끼리 기린 얼룩말 판다 여우 늑대 곰 원숭이 고릴라 침팬지 하마 코뿔소 악어 거북이 뱀 도마뱀 개구리 펭귄 독수리 참새 비둘기 까치 까마귀 부엉이 앵무새 타조 공작 돌고래 고래 상어 문어 오징어 해파리 불가사리 게 새우 나비 벌 개미 잠자리 메뚜기 달팽이 무당벌레 캥거루 코알라 수달 다람쥐 고슴도치 사슴 낙타 말 소 돼지 양 염소 닭 오리 거위 햄스터 너구리 물개 바다사자',음식:'김밥 떡볶이 라면 피자 햄버거 치킨 초밥 만두 짜장면 짬뽕 탕수육 돈가스 비빔밥 김치찌개 된장찌개 삼겹살 불고기 갈비 냉면 국수 우동 파스타 스테이크 샌드위치 토스트 핫도그 감자튀김 팝콘 아이스크림 케이크 도넛 쿠키 초콜릿 사탕 젤리 붕어빵 호떡 찐빵 떡국 순대 어묵 삼계탕 카레 오므라이스 계란말이 계란후라이 볶음밥 김치 주먹밥 딸기 사과 바나나 포도 수박 참외 복숭아 배 귤 오렌지 파인애플 망고 키위 레몬 체리 토마토 당근 오이 양파 감자 고구마 옥수수 버섯 우유 커피 주스 콜라',사물:'우산 시계 연필 지우개 가위 책 공책 안경 모자 신발 양말 가방 지갑 휴대폰 컴퓨터 키보드 마우스 모니터 텔레비전 냉장고 세탁기 청소기 선풍기 에어컨 전자레인지 밥솥 냄비 프라이팬 숟가락 젓가락 포크 컵 접시 병 의자 책상 침대 소파 거울 칫솔 치약 수건 비누 샴푸 빗 드라이기 자물쇠 열쇠 손전등 양초 성냥 망치 드라이버 톱 사다리 삽 빗자루 쓰레기통 카메라 삼각대 이어폰 스피커 기타 피아노 바이올린 드럼 트럼펫 풍선 인형 로봇 주사위 카드 퍼즐 자전거 자동차 버스 기차 비행기 헬리콥터 배 로켓 신호등 소화기 전화기 계산기',장소:'학교 도서관 병원 약국 경찰서 소방서 우체국 은행 편의점 슈퍼마켓 백화점 시장 공원 놀이터 동물원 수족관 영화관 박물관 미술관 식당 카페 빵집 수영장 체육관 경기장 공항 기차역 버스정류장 지하철역 항구 해변 산 숲 사막 섬 농장 목장 캠핑장 놀이공원 전망대 터널 교량 댐 성당 절 교회 호텔 교실 운동장 사무실 주방 화장실 거실 침실',직업:'의사 간호사 경찰관 소방관 교사 요리사 제빵사 바리스타 미용사 배우 가수 작곡가 화가 사진작가 기자 아나운서 운동선수 심판 판사 변호사 검사 회계사 건축가 엔지니어 프로그래머 과학자 연구원 수의사 농부 어부 목수 용접공 운전기사 조종사 승무원 선장 우주비행사 군인 경비원 택배기사 우체부 마술사 댄서 피아니스트 정비사 약사 치과의사 도서관사서',스포츠:'축구 야구 농구 배구 테니스 배드민턴 탁구 골프 수영 달리기 마라톤 사이클 양궁 사격 펜싱 유도 태권도 복싱 레슬링 역도 체조 스키 스노보드 스케이트 컬링 볼링 당구 서핑 스케이트보드 암벽등반 승마 카누 조정 럭비 하키 핸드볼 줄넘기 훌라후프',자연:'태양 달 별 구름 비 눈 우박 번개 무지개 바람 태풍 폭포 강 바다 호수 계곡 산 화산 지진 동굴 바위 모래 흙 나무 소나무 벚꽃 장미 해바라기 튤립 민들레 선인장 대나무 단풍 낙엽 솔방울 도토리 버섯 풀 새싹 파도 빙하 빙산 오로라 혜성 행성 지구 토성 은하 노을 안개 이슬 서리'};
+    const $=id=>document.getElementById(id); let pen=null,erase=false,drawTimer=null,seenGuess=new Set();
+    function paintCatch(){const g=party.game,c=$('catchCanvas');if(!c)return;const x=c.getContext('2d');x.fillStyle='white';x.fillRect(0,0,c.width,c.height);for(const a of g?.lines||[]){x.strokeStyle=a.c;x.lineWidth=a.w;x.lineCap='round';x.beginPath();x.moveTo(a.x*c.width,a.y*c.height);x.lineTo(a.u*c.width,a.v*c.height);x.stroke();}}
+    function catchUI(){const g=party.game; $('partyStatus').textContent=state.left?'방에서 나감':window.cloudSync?(party.host===state.clientId?'👑 방장':'온라인 참가자'):'로컬 모드 · 온라인 설정 필요';$('readyBtn').textContent=state.ready?'준비 취소':'준비';$('catchStatus').textContent=!g?'방장이 라운드를 시작하세요.':g.done?'정답: '+g.word+' · '+g.done:g.drawer===state.clientId?'제시어: '+g.word+' · 그림을 그리세요':'그림을 보고 정답을 맞혀 보세요 · '+g.word.length+'글자';$('catchScores').textContent=Object.entries(g?.scores||{}).map(([id,v])=>(state.members.find(m=>m.id===id)?.nickname||id.slice(0,6))+': '+v+'점').join(' / ');paintCatch();}
+    async function saveCatch(){if(window.cloudSync) await window.cloudSync.saveCatch(party.game);catchUI();}
+    function canDraw(){return party.game && !party.game.done && party.game.drawer===state.clientId && Date.now()<party.game.end;}
+    function setupParty(){ $('readyBtn').onclick=()=>{state.ready=!state.ready;upsertSelf(true);catchUI();};$('newRoomBtn').onclick=()=>{$('roomCodeInput').value=Math.random().toString(36).slice(2,9).toUpperCase();$('joinRoomBtn').click();};$('leaveBtn').onclick=async()=>{if(window.cloudSync)await window.cloudSync.leave().catch(()=>{});state.left=true;state.members=[];if(bc){bc.close();bc=null;}renderLobbyUI();$('memberList').innerHTML='';$('memberCountBadge').textContent='0명 접속';catchUI();};
+      $('catchStart').onclick=async()=>{if(window.cloudSync && party.host!==state.clientId)return showToast('방장만 시작할 수 있습니다.');const ids=state.members.map(m=>m.id);if(!ids.length)ids.push(state.clientId);const old=party.game,cat=$('catchCategory').value,pool=(cat==='전체'?Object.values(words).join(' '):words[cat]).split(' '),used=old?.used||[],available=pool.filter(w=>!used.includes(w)),word=(available.length?available:pool)[Math.floor(Math.random()*(available.length||pool.length))];party.game={round:Date.now(),drawer:ids[(ids.indexOf(old?.drawer)+1)%ids.length],word,used:[...(available.length?used:[]),word],lines:[],scores:old?.scores||{},end:Date.now()+90000,done:''};await saveCatch().catch(e=>showToast(e.message));};
+      $('penErase').onclick=()=>{erase=!erase;$('penErase').textContent=erase?'펜으로 변경':'지우개';};$('penClear').onclick=()=>{if(canDraw()){party.game.lines=[];saveCatch().catch(e=>showToast(e.message));}};const c=$('catchCanvas'),pt=e=>{const r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};c.onpointerdown=e=>{if(canDraw()){pen=pt(e);c.setPointerCapture(e.pointerId);}};c.onpointermove=e=>{if(!pen||!canDraw())return;const q=pt(e);if(party.game.lines.length>=3000)return;party.game.lines.push({...pen,u:q.x,v:q.y,c:erase?'#ffffff':$('penColor').value,w:erase?22:4});pen=q;paintCatch();if(!drawTimer)drawTimer=setTimeout(()=>{drawTimer=null;saveCatch().catch(e=>showToast(e.message));},400);};c.onpointerup=c.onpointercancel=()=>{pen=null;};$('guessForm').onsubmit=e=>{e.preventDefault();const g=party.game,v=$('guessInput').value.trim();if(!g||g.done||g.drawer===state.clientId||!v)return;sendChatMessage('[그림퀴즈 '+g.round+'] '+v);$('guessInput').value='';};
+      setInterval(()=>{const g=party.game;if(!g||g.done)return;if(party.host===state.clientId||!window.cloudSync){if(Date.now()>g.end){g.done='시간 종료';saveCatch().catch(()=>{});return;}for(const m of state.messages){if(seenGuess.has(m.id)||m.senderId===g.drawer||!m.text.startsWith('[그림퀴즈 '+g.round+'] '))continue;seenGuess.add(m.id);if(m.text.split('] ').slice(1).join('] ').replace(/\s/g,'')===g.word.replace(/\s/g,'')){g.scores[m.senderId]=(g.scores[m.senderId]||0)+10;g.scores[g.drawer]=(g.scores[g.drawer]||0)+5;g.done=m.nickname+' 정답!';saveCatch().catch(()=>{});break;}}}},500);catchUI();}
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('nicknameInput').value = state.nickname;
+      renderCharGrid();
+      bindAllEvents();
+      setupParty();
+      connectLocalChannel(state.roomCode);
+      initRummikub();
+      resetArcade();
+      requestAnimationFrame(mainAnimationLoop);
+      setInterval(() => upsertSelf(true), 15000);
+    });
+  </script>
+
+  <script src="arena.js"></script><script src="duel.js"></script>
+  <!-- 온라인 클라우드 실시간 방 동기화 (다른 기기 간 방코드 공유) -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, deleteDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+    async function initCloudMultiplayer() {
+      try {
+        if (!window.SPR_FIREBASE_CONFIG?.apiKey) return;
+        const appState = window.state;
+        if (!appState) return;
+        const firebaseConfig = window.SPR_FIREBASE_CONFIG;
+        const appId = 'sky-party-royal';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        const user = auth.currentUser;
+        if (!user) return;
+        appState.clientId = user.uid; appState.members=[];
+
+        const badge = document.getElementById('syncStatusBadge');
+        if (badge) badge.textContent = '● 인증 완료 · 방 연결 중';
+
+        let unsubMembers = null;
+        let unsubChat = null;
+        let unsubRoom = null; let currentRoom=null;
+        const roomRef=code=>doc(db,"artifacts",appId,"public","data","spr_rooms",code);
+
+        function cleanupListeners() {
+          if (unsubMembers) { unsubMembers(); unsubMembers = null; }
+          if (unsubChat) { unsubChat(); unsubChat = null; }
+          if (unsubRoom) { unsubRoom(); unsubRoom = null; }
+        }
+
+        const syncApi = {
+ async duelStart(mode){if(!currentRoom||!arHost())throw Error('방장만 가능');const players=arMembers().map(m=>({id:m.id,name:m.nickname,emoji:m.emoji}));if(players.length<2||players.length>4)throw Error('2~4명 필요');if(arMembers().some(m=>!m.ready))throw Error('전원 준비 필요');await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{duel:duelCreate(mode,players),activeTab:'duel',tabUpdatedBy:user.uid});});},
+ async duelMove(action,ids){if(!currentRoom||appState.left)throw Error('방에 입장하세요');const dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);let g=v.data().duel;tx.update(r,{duel:duelApply(g,user.uid,action,ids,dice)});});},
+          async saveArena(v){if(!currentRoom||appState.left)throw Error("방에 입장하세요");await setDoc(roomRef(currentRoom),{arena:v,activeTab:"royal",tabUpdatedBy:user.uid},{merge:true});},
+          async pushArenaPlayer(v){if(!currentRoom||appState.left)return;await setDoc(doc(db,"artifacts",appId,"public","data",`spr_${currentRoom}_members`,user.uid),{royal:v},{merge:true});},
+          async kick(id){await runTransaction(db,async tx=>{const r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{banned:{...v.data().banned,[id]:true}});});},
+          async leave(){const code=currentRoom;if(!code)return;cleanupListeners();arReceive(null);currentRoom=null;await deleteDoc(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,user.uid));},
+          async saveCatch(g){if(!currentRoom)throw Error('방에 입장하세요');await setDoc(roomRef(currentRoom),{catchGame:g},{merge:true});},
+          connectRoom(roomCode) {
+            if (!auth.currentUser) return;
+            cleanupListeners(); arReceive(null); duelReceive(null);
+            const safeRoom = (roomCode || 'ROYAL01').toUpperCase(); currentRoom=safeRoom;
+            runTransaction(db,async tx=>{const r=roomRef(safeRoom),v=await tx.get(r);if(!v.exists()||!v.data().host)tx.set(r,{host:user.uid,banned:{}},{merge:true});}).catch(e=>console.error(e));
+
+            const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`);
+            unsubMembers = onSnapshot(membersCol, (snap) => {
+              const now = Date.now();
+              const list = [];
+              snap.forEach((d) => {
+                const val = d.data();
+                if (val && !party.banned?.[val.id] && now - (val.updatedAt || 0) < 45000) {
+                  list.push(val);
+                }
+              });
+              appState.members = list;
+              if (badge) badge.textContent = snap.metadata.fromCache ? "● 캐시/연결 대기" : "● 온라인 방 연결됨";
+              renderLobbyUI();
+              drawMarble2D();
+            }, (err) => { if(badge) badge.textContent='● 온라인 연결 오류'; console.error(err); });
+
+            const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_chat`);
+            unsubChat = onSnapshot(query(chatCol, orderBy('createdAt','desc'), limit(50)), (snap) => {
+              const list = [];
+              snap.forEach((d) => list.push(d.data()));
+              list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              appState.messages = list.slice(-50);
+              renderLobbyUI();
+            }, (err) => console.error('chat sync err:', err));
+
+            const roomDoc = doc(db, 'artifacts', appId, 'public', 'data', 'spr_rooms', safeRoom);
+            unsubRoom = onSnapshot(roomDoc, (snap) => {
+              if (!snap.exists()) return;
+              const data = snap.data();
+              party.host=data.host;party.banned=data.banned||{};duelReceive(data.duel||null);
+              if(!party.banned[user.uid]) arReceive(data.arena||null);
+              if(party.banned[user.uid]){arReceive(null);appState.left=true;appState.members=[];cleanupListeners();renderLobbyUI();showToast('방장에서 강퇴되었습니다. 다른 방에 입장하세요.');catchUI();return;}
+              if(!pen && !drawTimer)party.game=data.catchGame||null;catchUI();renderLobbyUI();
+              if ((!arena || arena.finished) && ["royal","duel","catch"].includes(data.activeTab) && data.activeTab !== appState.activeTab && data.tabUpdatedBy !== appState.clientId) {
+                switchTab(data.activeTab, true);
+              }
+              if (data.marble && data.marble.updatedBy !== appState.clientId) {
+                applySyncedMarble(data.marble);
+              }
+            }, (err) => console.error('room sync err:', err));
+          },
+          async pushMember(member) {
+            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            const mDoc = doc(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`, appState.clientId);
+            await setDoc(mDoc, member, { merge: true });
+          },
+          async pushChat(msgItem) {
+            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_chat`);
+            await addDoc(chatCol, msgItem);
+          },
+          async pushRoomTab(tabName) {
+            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            const roomDoc = doc(db, 'artifacts', appId, 'public', 'data', 'spr_rooms', safeRoom);
+            await setDoc(roomDoc, { activeTab: tabName, tabUpdatedBy: appState.clientId, updatedAt: Date.now() }, { merge: true });
+          },
+          async pushMarble(marblePayload) {
+            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            const roomDoc = doc(db, 'artifacts', appId, 'public', 'data', 'spr_rooms', safeRoom);
+            await setDoc(roomDoc, { marble: marblePayload, updatedAt: Date.now() }, { merge: true });
+          }
+        };
+
+        window.cloudSync = syncApi;
+        syncApi.connectRoom(appState.roomCode);
+        appState.members = [];
+        upsertSelf(true);
+        catchUI();
+      } catch (e) {
+        document.getElementById('syncStatusBadge').textContent='● 온라인 연결 실패 · 로컬 모드'; console.error('Cloud init fallback:', e);
+      }
     }
-  });
 
-  $('nickInput').addEventListener('change', (e) => {
-    state.myName = (e.target.value || '플레이어').trim();
-    ensurePlayer(state.myId, state.myName, false);
-    syncStateToPeers();
-    renderAll();
-  });
-
-  $('btnCreateRoom').addEventListener('click', () => {
-    state.myName = ($('nickInput').value || '방장').trim();
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    setupPeerAsHost(code);
-  });
-
-  $('btnJoinRoom').addEventListener('click', () => {
-    const code = ($('roomCodeInput').value || '').trim().toUpperCase();
-    if (!code) {
-      addLog('⚠️ 참여할 방 코드를 입력하세요.');
-      return;
-    }
-    state.myName = ($('nickInput').value || '참여자').trim();
-    setupPeerAsGuest(code);
-  });
-
-  $('btnSoloIsland').addEventListener('click', () => {
-    state.myName = ($('nickInput').value || '탐험가').trim();
-    enterSoloIsland();
-  });
-
-  $('btnLeaveRoom').addEventListener('click', () => {
-    if (peer) peer.destroy();
-    conns.clear();
-    state.roomCode = '';
-    state.soloIsland = false;
-    state.activeGame = false;
-    setConnStatus('', '대기 중');
-    renderAll();
-  });
-
-  $('btnCopyRoom').addEventListener('click', () => {
-    if (!state.roomCode) return;
-    navigator.clipboard?.writeText(state.roomCode).catch(() => {});
-    addLog(`📋 방 코드 [${state.roomCode}] 복사 완료!`);
-  });
-
-  $('btnAddBot').addEventListener('click', () => {
-    if (!state.isHost) return;
-    const idx = state.players.filter(p => p.isBot).length + 1;
-    const botId = 'bot_' + Date.now() + '_' + idx;
-    ensurePlayer(botId, `봇_${idx}호`, true);
-    addLog(`🤖 AI 봇 [봇_${idx}호] 추가됨`);
-    syncStateToPeers();
-    renderAll();
-  });
-
-  $('btnStartGame').addEventListener('click', startGame);
-
-  const sendChat = () => {
-    const txt = ($('chatInput').value || '').trim();
-    if (!txt) return;
-    $('chatInput').value = '';
-    addLog(`[${state.myName}] ${txt}`);
-    broadcast({ type: 'CHAT', senderId: state.myId, sender: state.myName, text: txt });
-    if (state.isHost && state.activeGame) {
-      evaluateChatAnswer(state.myId, state.myName, txt);
-    }
-  };
-  $('btnSendChat').addEventListener('click', sendChat);
-  $('chatInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') sendChat();
-  });
-
-  $('btnOpenRanking').addEventListener('click', () => {
-    const sorted = [...state.players].sort((a, b) => (state.scores[b.id] || 0) - (state.scores[a.id] || 0));
-    $('rankingBody').innerHTML = sorted.map((p, idx) =>
-      `<div style="padding:8px 10px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between;">
-        <span><strong>#${idx + 1}</strong> ${p.name}</span>
-        <strong style="color:#4ade80;">${state.scores[p.id] || 0}점</strong>
-      </div>`
-    ).join('') || '<p>참여자가 없습니다.</p>';
-    $('rankingModal').classList.add('open');
-  });
-  $('btnCloseRanking').addEventListener('click', () => $('rankingModal').classList.remove('open'));
-
-  ensurePlayer(state.myId, state.myName, false);
-  renderAll();
-})();
-</script>
+    initCloudMultiplayer();
+  </script>
 </body>
 </html>

@@ -1,12 +1,26 @@
 rules_version = '2';
 service cloud.firestore {
  match /databases/{database}/documents {
-  function signed() { return request.auth != null; }
+  function signed(){return request.auth != null;}
+  function room(code){return /databases/$(database)/documents/artifacts/sky-party-royal/public/data/spr_rooms/$(code);}
+  function allowed(code){return signed() && (!exists(room(code)) || !get(room(code)).data.get('banned',{}).get(request.auth.uid,false));}
+  match /artifacts/sky-party-royal/public/data/spr_rooms/{code} {
+   allow read: if signed();
+   allow create: if signed() && request.resource.data.host == request.auth.uid && code.matches('[A-Z0-9_-]{3,10}');
+   allow update: if allowed(code) && (
+    (resource.data.get('host','') == '' && request.resource.data.host == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['host','banned'])) ||
+    (resource.data.get('host','') == request.auth.uid && request.resource.data.host == request.auth.uid) ||
+    (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['duel']) && resource.data.duel.players[resource.data.duel.turn].id == request.auth.uid && request.resource.data.duel.rev == resource.data.duel.rev + 1 && request.resource.data.duel.id == resource.data.duel.id && request.resource.data.duel.players == resource.data.duel.players) ||
+    request.resource.data.diff(resource.data).affectedKeys().hasOnly(['marble','updatedAt']) ||
+    (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['catchGame']) && resource.data.catchGame.drawer == request.auth.uid && resource.data.catchGame.done == '' && request.resource.data.catchGame.diff(resource.data.catchGame).affectedKeys().hasOnly(['lines']))
+   );
+  }
   match /artifacts/sky-party-royal/public/data/{bucket}/{id} {
-   allow read: if signed() && (bucket.matches('spr_[A-Z0-9_-]+_(members|chat)') || bucket == 'spr_rooms');
-   allow create, update: if signed() && bucket.matches('spr_[A-Z0-9_-]+_members') && id == request.auth.uid && request.resource.data.id == id;
-   allow create: if signed() && bucket.matches('spr_[A-Z0-9_-]+_chat') && request.resource.data.senderId == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 100;
-   allow create, update: if signed() && bucket == 'spr_rooms' && id.matches('[A-Z0-9_-]{3,10}');
+   function code(){return bucket.replace('^spr_','').replace('_(members|chat)$','');}
+   allow read: if signed() && bucket.matches('spr_[A-Z0-9_-]+_(members|chat)');
+   allow create, update: if bucket.matches('spr_[A-Z0-9_-]+_members') && allowed(code()) && id == request.auth.uid && request.resource.data.id == id;
+   allow delete: if signed() && bucket.matches('spr_[A-Z0-9_-]+_members') && id == request.auth.uid;
+   allow create: if bucket.matches('spr_[A-Z0-9_-]+_chat') && allowed(code()) && request.resource.data.senderId == request.auth.uid && request.resource.data.text is string && request.resource.data.text.size() <= 100;
   }
  }
 }

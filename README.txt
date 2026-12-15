@@ -1,8 +1,10 @@
-SKY PARTY ROYAL 3D
-1. index.html을 브라우저에서 열면 로컬 게임 (인터넷 CDN 필요).
-2. Firebase Console https://console.firebase.google.com/ 프로젝트 생성, 웹 앱 추가, Authentication 익명 로그인 활성화, Firestore 데이터베이스 생성.
-3. firebase-config.js에 웹 앱 config 입력. Firestore Rules 탭에 firestore.rules 내용 게시.
-4. GitHub 공개 저장소 생성 후 index.html과 firebase-config.js 업로드. Settings > Pages > Deploy from a branch > main / root > Save.
-5. 필요한 경우 Firebase Authentication Settings > Authorized domains에 사용자명.github.io 등록.
-6. 두 기기에서 같은 Pages URL 및 방 코드를 입력하고 연결 표시, 채팅, 탭, 마블 공유 확인.
-주의: 방 코드는 접근 비밀번호가 아님. 규칙은 친구끼리 테스트용이며 인증 사용자 간 공개 방 읽기/마블 덮어쓰기를 허용함. 마블은 공유되는 한 사람+AI 보드이며 독립적인 다인 턴 서버가 아님. 아케이드, 퍼즐, 레이싱, 루미큐브는 개인 플레이. 3D/2D 버튼으로 원본 도시명 보드 확인 가능. 실제 배포/브라우저 테스트는 미실시.
+SKY PARTY ROYAL 5.0 — 업데이트
+1. 기존 GitHub 저장소 루트에 index.html, arena.js를 업로드/덮어쓰기.
+2. 기존 firebase-config.js는 반드시 유지. 새 프로젝트만 빈 템플릿에 웹 앱 설정값 입력.
+3. firestore.rules는 기존 4.0과 동일. 이미 게시했다면 변경 불필요. 새 프로젝트라면 Firebase Firestore Rules에 게시.
+4. 모든 참가자는 같은 방 코드, 서로 다른 브라우저 프로필/기기를 사용. 새로고침 후 모두 PARTY ROYAL 대전 탭 → 준비 → 방장 시작. 2~4인. 방장도 준비 필요.
+5. 5라운드: 액션퍼즐(30초), 계단, 길건너, 레이싱, 플래피(각 45초). 다음 라운드는 방장이 시작. 종료 후 순위 점수 10/6/3/1 (동점 동일 점수).
+6. 좌우 방향키: 퍼즐/계단/레이싱. 상하좌우: 길건너. Space 또는 위: 플래피. 모바일 버튼 지원.
+7. 기존 3D 탭은 유지, 신규 대전 탭은 Canvas 2D. 캐치마인드는 기존 공유 그림판 별도 탭. 마블/루미큐브 독립 턴제, 방장 위임/자동 승계, 방 비밀번호, 서버 검증/부정행위 방지 미구현.
+8. 신규 대전은 방장 시간 기준의 클라이언트 시계와 공통 시드 사용. 약 650ms 단위 상태 공유(네트워크 지연 가능), 점수/충돌 판정은 클라이언트. 방장 접속 유지 필요. 새로고침 복구는 같은 브라우저 저장 상태 기준이며 중단 시간의 시뮬레이션은 완전 복원되지 않음. Firestore 사용량/요금 한도 주의.
+9. JS 구문 검사 완료. 실제 브라우저/두 기기/Firebase 연동 검증 미실시. 새 방에서 우선 테스트 권장.
