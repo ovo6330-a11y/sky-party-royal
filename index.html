@@ -399,7 +399,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
           `;
           if(m.id===party.host){const b=document.createElement('span');b.textContent='👑 방장';row.appendChild(b);}
-          if(!isMe && party.host===state.clientId && window.cloudSync){const b=document.createElement('button');b.textContent='강퇴';b.className='text-xs bg-rose-700 rounded px-2 py-1';b.onclick=()=>{if(confirm(m.nickname+'님을 강퇴할까요?'))window.cloudSync.kick(m.id).catch(e=>showToast(e.message));};row.appendChild(b);}
+          if(!isMe && party.host===state.clientId && window.cloudSync){const b=document.createElement('button');b.textContent='강퇴';b.className='text-xs bg-rose-700 rounded px-2 py-1';b.onclick=()=>{if(confirm(m.nickname+'님을 강퇴할까요?'))window.cloudSync.kick(m.id).catch(e=>showToast(e.message));};row.appendChild(b);const hand=document.createElement('button');hand.textContent='방장 위임';hand.className='text-xs bg-indigo-700 rounded px-2 py-1';hand.onclick=()=>{if(confirm(m.nickname+'님에게 방장을 위임할까요?'))window.cloudSync.transferHost(m.id).catch(e=>showToast(e.message));};row.appendChild(hand);}
           const ready=document.createElement('span');ready.className='text-xs text-emerald-300';ready.textContent=m.ready?'준비 완료':'';row.appendChild(ready);
           listEl.appendChild(row);
         });
@@ -654,7 +654,7 @@
       };
       upsertSelf(true);
       if (bc) { try { bc.postMessage({ type: 'marble', room: state.roomCode, marble: payload, senderId: state.clientId }); } catch (e) {} }
-      if (window.cloudSync && window.cloudSync.pushMarble) {
+      if (false && window.cloudSync && window.cloudSync.pushMarble) {
         window.cloudSync.pushMarble(payload);
       }
     }
@@ -1424,10 +1424,10 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab, false));
       });
 
-      document.getElementById('joinRoomBtn').addEventListener('click', () => {
+      document.getElementById('joinRoomBtn').addEventListener('click', async () => {
         const raw = document.getElementById('roomCodeInput').value.trim().toUpperCase();
         if (!/^[A-Z0-9_-]{3,10}$/.test(raw)) { showToast("방 코드는 영문/숫자 3~10자입니다."); return; }
-        if(window.cloudSync) window.cloudSync.leave().catch(()=>{});
+        if(window.cloudSync) await window.cloudSync.leave().catch(()=>{});
         state.left=false; state.ready=false; Object.assign(party,{host:null,banned:{},game:null}); state.roomCode = raw;
         connectLocalChannel(state.roomCode);
         if (window.cloudSync && window.cloudSync.connectRoom) {
@@ -1632,7 +1632,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
     import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, deleteDoc, runTransaction } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    import { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, deleteDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     async function initCloudMultiplayer() {
       try {
@@ -1669,18 +1669,20 @@
         }
 
         const syncApi = {
+ async transferHost(id){if(!currentRoom)throw Error('방에 입장하세요');let code=currentRoom;await runTransaction(db,async tx=>{let r=roomRef(code),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');let m=await tx.get(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,id));if(!m.exists()||v.data().banned?.[id])throw Error('참가자가 없습니다');tx.update(r,{host:id,hostSince:serverTimestamp()});});},
+ async claimHost(){if(!currentRoom||appState.left)return;let code=currentRoom;await runTransaction(db,async tx=>{let r=roomRef(code),v=await tx.get(r);if(!v.exists()||v.data().host===user.uid||v.data().banned?.[user.uid])return;let h=await tx.get(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,v.data().host));let since=v.data().hostSince?.toMillis?.()||0;let last=h.data()?.seenAt?.toMillis?.()||0;if(Date.now()-Math.max(since,last)<60000)return;tx.update(r,{host:user.uid,hostSince:serverTimestamp()});});},
  async duelStart(mode){if(!currentRoom||!arHost())throw Error('방장만 가능');const players=arMembers().map(m=>({id:m.id,name:m.nickname,emoji:m.emoji}));if(players.length<2||players.length>4)throw Error('2~4명 필요');if(arMembers().some(m=>!m.ready))throw Error('전원 준비 필요');await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{duel:duelCreate(mode,players),activeTab:'duel',tabUpdatedBy:user.uid});});},
  async duelMove(action,ids){if(!currentRoom||appState.left)throw Error('방에 입장하세요');const dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);let g=v.data().duel;tx.update(r,{duel:duelApply(g,user.uid,action,ids,dice)});});},
           async saveArena(v){if(!currentRoom||appState.left)throw Error("방에 입장하세요");await setDoc(roomRef(currentRoom),{arena:v,activeTab:"royal",tabUpdatedBy:user.uid},{merge:true});},
           async pushArenaPlayer(v){if(!currentRoom||appState.left)return;await setDoc(doc(db,"artifacts",appId,"public","data",`spr_${currentRoom}_members`,user.uid),{royal:v},{merge:true});},
           async kick(id){await runTransaction(db,async tx=>{const r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{banned:{...v.data().banned,[id]:true}});});},
-          async leave(){const code=currentRoom;if(!code)return;cleanupListeners();arReceive(null);currentRoom=null;await deleteDoc(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,user.uid));},
+          async leave(){const code=currentRoom;if(!code)return;if(party.host===user.uid){const next=arMembers().find(m=>m.id!==user.uid);if(next)await syncApi.transferHost(next.id).catch(()=>{});}cleanupListeners();arReceive(null);currentRoom=null;await deleteDoc(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,user.uid));},
           async saveCatch(g){if(!currentRoom)throw Error('방에 입장하세요');await setDoc(roomRef(currentRoom),{catchGame:g},{merge:true});},
           connectRoom(roomCode) {
             if (!auth.currentUser) return;
             cleanupListeners(); arReceive(null); duelReceive(null);
             const safeRoom = (roomCode || 'ROYAL01').toUpperCase(); currentRoom=safeRoom;
-            runTransaction(db,async tx=>{const r=roomRef(safeRoom),v=await tx.get(r);if(!v.exists()||!v.data().host)tx.set(r,{host:user.uid,banned:{}},{merge:true});}).catch(e=>console.error(e));
+            runTransaction(db,async tx=>{const r=roomRef(safeRoom),v=await tx.get(r);if(!v.exists()||!v.data().host)tx.set(r,{host:user.uid,banned:{},hostSince:serverTimestamp()},{merge:true});}).catch(e=>console.error(e));
 
             const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`);
             unsubMembers = onSnapshot(membersCol, (snap) => {
@@ -1727,7 +1729,7 @@
             if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
             const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
             const mDoc = doc(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`, appState.clientId);
-            await setDoc(mDoc, member, { merge: true });
+            await setDoc(mDoc, {...member,seenAt:serverTimestamp()}, { merge: true });
           },
           async pushChat(msgItem) {
             if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
@@ -1750,6 +1752,7 @@
         };
 
         window.cloudSync = syncApi;
+        setInterval(()=>{if(party.host!==user.uid&&!state.left)syncApi.claimHost().catch(()=>{});},15000);
         syncApi.connectRoom(appState.roomCode);
         appState.members = [];
         upsertSelf(true);
@@ -1761,5 +1764,6 @@
 
     initCloudMultiplayer();
   </script>
+<script src="online3d.js"></script>
 </body>
 </html>
