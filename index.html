@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sky Party Royal - 실시간 멀티플레이 파티 게임</title>
+  <title>Sky Party Royal 9.0 - 실시간 멀티플레이 파티 게임</title>
   <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script src="firebase-config.js"></script>
@@ -31,6 +31,19 @@
     body { background: radial-gradient(ellipse at 50% 0%,#26376b 0%,#101a35 38%,#070b18 85%) !important; }
     .glass-card { background:linear-gradient(145deg,rgba(32,49,85,.94),rgba(9,17,37,.96)); box-shadow:0 12px 38px #0006,inset 0 1px 0 #ffffff19; border-color:#7797dd38; }
     button { transition: transform .12s,filter .12s; } button:hover {filter:brightness(1.15);} button:active{transform:scale(.96);} canvas {box-shadow:inset 0 0 30px #0006;}
+    /* Shared room chat, accessible from every game including fullscreen. */
+    #gameChatDock { position:fixed; right:16px; bottom:16px; z-index:45; width:min(320px,calc(100vw - 32px)); display:flex; flex-direction:column; gap:8px; margin:0; }
+    #gameChatDock[hidden], #gameChatDock #roomChatCard[hidden] { display:none!important; }
+    #gameChatDock #roomChatCard { height:min(420px,55dvh); min-height:190px; width:100%; padding:14px; margin:0; }
+    #gameChatDock #chatBox { min-height:0; overflow-wrap:anywhere; }
+    #chatInput { min-width:0; }
+    #gameChatToggle { align-self:flex-end; border:1px solid #818cf8; background:#4338ca; color:white; padding:10px 16px; border-radius:14px; font-size:13px; font-weight:800; box-shadow:0 4px 18px #0008; }
+    @media(min-width:1200px) {
+      body.game-chat-open main { max-width:calc(100% - 352px); margin-left:auto; margin-right:352px; }
+      #gameChatDock #roomChatCard { height:min(540px,70dvh); }
+      .tab-panel:fullscreen { padding-right:16px; overflow:auto; }
+      body.game-chat-open .tab-panel:fullscreen { padding-right:352px; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100">
@@ -116,7 +129,7 @@
       </div>
 
       <!-- 실시간 방 채팅 -->
-      <div class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 h-[420px]">
+      <div id="roomChatCard" class="lg:col-span-4 glass-card rounded-2xl p-4 sm:p-5 flex flex-col gap-3 h-[420px]">
         <h2 class="text-base font-extrabold text-pink-300">💬 실시간 파티 채팅</h2>
         <div id="chatBox" class="flex-1 bg-slate-950/80 border border-slate-800 rounded-xl p-3 overflow-y-auto space-y-2 text-xs"></div>
         <form id="chatForm" class="flex gap-2">
@@ -303,7 +316,7 @@
 
     const state = {
       clientId: safeGet('spr_identity') || ('p_' + Math.random().toString(36).slice(2, 10)),
-      roomCode: 'ROYAL01',
+      roomCode: /^[A-Z0-9_-]{3,10}$/.test(new URLSearchParams(location.search).get('room')||'') ? new URLSearchParams(location.search).get('room') : (safeGet('spr_last_room')||'ROYAL01'),
       nickname: safeGet('spr_nickname') || '플레이어' + Math.floor(100 + Math.random() * 899),
       charId: safeGet('spr_avatar') || 'bunny',
       activeTab: 'lobby',
@@ -363,6 +376,7 @@
     }
 
     function esc(v) { return String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+    let chatRenderKey = null;
     function renderLobbyUI() {
       state.members = [...new Map(state.members.filter(m=>m.id && Date.now()-(m.updatedAt||0)<45000 && !party.banned?.[m.id]).map(m=>[m.id,m])).values()];
       const listEl = document.getElementById('memberList');
@@ -405,7 +419,11 @@
         });
       }
 
-      if (chatEl) {
+      const chatKey = JSON.stringify([state.roomCode,state.clientId,state.messages]);
+      if (chatEl && chatKey !== chatRenderKey) {
+        chatRenderKey = chatKey;
+        const followChat = chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 48;
+        const oldChatTop = chatEl.scrollTop;
         chatEl.innerHTML = '';
         if (!state.messages.length) {
           chatEl.innerHTML = '<div class="text-slate-500 text-center py-8">방 코드를 공유하고 인사를 건네보세요!</div>';
@@ -422,7 +440,7 @@
             `;
             chatEl.appendChild(item);
           });
-          chatEl.scrollTop = chatEl.scrollHeight;
+          chatEl.scrollTop = followChat || state.messages.at(-1)?.senderId === state.clientId ? chatEl.scrollHeight : oldChatTop;
         }
       }
     }
@@ -474,11 +492,11 @@
       safeSet(`spr_chat_${state.roomCode}`, JSON.stringify(state.messages));
       renderLobbyUI();
 
-      if (bc) {
+      if (bc && !window.cloudSync) {
         try { bc.postMessage({ type: 'chat', room: state.roomCode, msg: msgItem }); } catch (e) {}
       }
       if (window.cloudSync && window.cloudSync.pushChat) {
-        window.cloudSync.pushChat(msgItem);
+        window.cloudSync.pushChat(msgItem).catch(err => { console.error("chat send failed", err); showToast("채팅 전송 실패: " + (err.code || err.message)); });
       }
     }
 
@@ -524,7 +542,7 @@
 
     function switchTab(tabName, fromSync = false) {
       if(state.left || party.banned?.[state.clientId]) return;
-      if(typeof arena!=="undefined" && arena && !arena.finished && tabName!=="royal") return showToast("대전 중에는 화면을 변경할 수 없습니다.");
+      if(typeof arena!=="undefined" && arena && !arena.finished && tabName!=="royal") { if(typeof s9solo!=="undefined" && s9solo) s9Exit(); else if(tabName!=="lobby") return showToast("대전 중에는 로비로만 이동할 수 있습니다."); }
       state.activeTab = tabName;
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
@@ -533,6 +551,7 @@
         sec.classList.toggle('hidden', sec.id !== `tab-${tabName}`);
       });
 
+      if (window.placeGameChat) window.placeGameChat(tabName);
       if (tabName === 'marble') { resizeCanvas('marbleCanvas'); drawMarble2D(); }
       if (tabName === 'puzzle') { resizeCanvas('puzzleCanvas'); drawPuzzle(); }
       if (tabName === 'racing') { resizeCanvas('racingCanvas'); drawRacing(); }
@@ -1314,7 +1333,7 @@
       function poly(points,col){ctx.fillStyle=col;ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();}
       for(let i=0;i<12;i++){let x=(i*137)%W;ctx.fillStyle='#ffffff22';ctx.beginPath();ctx.ellipse(x,H*.14+(i%3)*30,55,12,0,0,Math.PI*2);ctx.fill();}
       function character(x,y,emoji){ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(x,y+5,17,5,0,0,Math.PI*2);ctx.fill();ctx.font='32px sans-serif';ctx.textAlign='center';ctx.fillText(emoji,x,y-Math.sin(arcade.jump*Math.PI)*16);}
-      if(arcade.mode==='stairs'){if(arcade.running&&!arcade.dead){arcade.time-=dt;if(arcade.time<=0)arcadeFail('시간 초과!');}const dx=Math.min(62,W/9),dy=43,base=H-65;for(let j=9;j>=-1;j--){let i=arcade.row+j;if(i<0)continue;let x=W/2+(arcade.path[i]-arcade.stepX)*dx,y=base-j*dy;let w=dx*.9;poly([[x-w/2,y],[x-w/2+12,y-10],[x+w/2+12,y-10],[x+w/2,y]],'#b8d9ff');rect(x-w/2,y,w,16,'#4765aa');poly([[x+w/2,y],[x+w/2+12,y-10],[x+w/2+12,y+6],[x+w/2,y+16]],'#273d79');}character(W/2,base-4,getMyChar().emoji);ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText(arcade.dir===1?'→':'←',W/2,base-48);rect(18,18,W-36,9,'#172554');rect(18,18,(W-36)*Math.max(0,arcade.time)/5,9,'#fbbf24');}
+      if(arcade.mode==='stairs'){if(arcade.running&&!arcade.dead){arcade.time-=dt*(1+Math.min(2,arcade.row/45));if(arcade.time<=0)arcadeFail('시간 초과!');}const dx=Math.min(62,W/9),dy=43,base=H-65;for(let j=9;j>=-1;j--){let i=arcade.row+j;if(i<0)continue;let x=W/2+(arcade.path[i]-arcade.stepX)*dx,y=base-j*dy;let w=dx*.9;poly([[x-w/2,y],[x-w/2+12,y-10],[x+w/2+12,y-10],[x+w/2,y]],'#b8d9ff');rect(x-w/2,y,w,16,'#4765aa');poly([[x+w/2,y],[x+w/2+12,y-10],[x+w/2+12,y+6],[x+w/2,y+16]],'#273d79');}character(W/2,base-4,getMyChar().emoji);ctx.fillStyle='#fff';ctx.font='bold 22px sans-serif';ctx.textAlign='center';ctx.fillText(arcade.dir===1?'→':'←',W/2,base-48);rect(18,18,W-36,9,'#172554');rect(18,18,(W-36)*Math.max(0,arcade.time)/5,9,'#fbbf24');}
       else if(arcade.mode==='crossy'){let cell=Math.min(W/10,65),rh=56,base=H-86;for(let j=7;j>=-2;j--){let r=arcade.row+j,y=base-j*rh;rect(0,y-rh/2,W,rh,road(r)?'#343d4b':(r%2?'#459956':'#397e48'));if(road(r)){rect(0,y-rh/2,W,3,'#d1d5db');for(let x=0;x<W;x+=44)rect(x,y,23,2,'#f9e9b5');for(let v of vehicles(r,t)){let x=W/2+v.x*cell;ctx.fillStyle='#0005';drawRoundRect(ctx,x-cell*.64,y-12,cell*1.35,27,7);ctx.fill();ctx.fillStyle=v.color;drawRoundRect(ctx,x-cell*.65,y-17,cell*1.3,27,6);ctx.fill();rect(x-cell*.25,y-13,cell*.45,19,'#b6e2f7');rect(x+v.d*cell*.54-3,y-11,5,6,'#fff4aa');}}else{for(let k=0;k<8;k++){let x=(k*109+r*31)%W;rect(x,y+13,3,7,'#94c76d');}}}character(W/2+arcade.stepX*cell,base+12,'🐔');if(arcade.running&&!arcade.dead&&vehicles(arcade.row,t).some(v=>Math.abs(v.x-arcade.stepX)<.78))arcadeFail('차량 충돌! 다시 도전하세요.');}
       else {if(!arcade.pipes.length)arcade.pipes=[{x:W*.85,gapY:H*.5,passed:false}];if(arcade.running&&!arcade.dead){arcade.birdVy+=dt*21;arcade.birdY+=arcade.birdVy*dt*60;if(arcade.birdY<15||arcade.birdY>H-20)arcadeFail('충돌!');}for(let p of arcade.pipes){if(arcade.running&&!arcade.dead)p.x-=dt*165;if(p.x<-60){p.x=W+50;p.gapY=90+Math.random()*Math.max(1,H-180);p.passed=false;}let gap=72;rect(p.x,0,48,p.gapY-gap,'#188653');rect(p.x,p.gapY+gap,48,H,'#188653');rect(p.x-4,p.gapY-gap-14,56,14,'#55c77a');rect(p.x-4,p.gapY+gap,56,14,'#55c77a');if(arcade.running&&!arcade.dead&&p.x<137&&p.x+48>103&&Math.abs(arcade.birdY-p.gapY)>gap-15)arcadeFail('파이프 충돌!');if(arcade.running&&!arcade.dead&&!p.passed&&p.x+48<105){p.passed=true;arcade.score++;arcadeHUD();}}character(120,arcade.birdY,'🐤');}
       if(!arcade.running){rect(0,H/2-43,W,86,'#08152ac9');ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 25px sans-serif';ctx.fillText(arcade.dead?'GAME OVER':'READY?',W/2,H/2-6);ctx.font='14px sans-serif';ctx.fillText(arcade.dead?'다시 시작 버튼으로 재도전':arcade.mode==='stairs'?'← 왼쪽 계단 · → 오른쪽 계단':arcade.mode==='crossy'?'← → 이동 · ↑ 전진 · ↓ 후진':'Space 점프',W/2,H/2+23);}
@@ -1428,10 +1447,10 @@
         const raw = document.getElementById('roomCodeInput').value.trim().toUpperCase();
         if (!/^[A-Z0-9_-]{3,10}$/.test(raw)) { showToast("방 코드는 영문/숫자 3~10자입니다."); return; }
         if(window.cloudSync) await window.cloudSync.leave().catch(()=>{});
-        state.left=false; state.ready=false; Object.assign(party,{host:null,banned:{},game:null}); state.roomCode = raw;
+        state.left=false; state.ready=false; Object.assign(party,{host:null,banned:{},game:null}); state.roomCode = raw; safeSet("spr_last_room",raw);
         connectLocalChannel(state.roomCode);
         if (window.cloudSync && window.cloudSync.connectRoom) {
-          window.cloudSync.connectRoom(state.roomCode);
+          if(!await window.cloudSync.connectRoom(state.roomCode))return;
         }
         showToast(`방 코드 [${state.roomCode}]에 입장 및 동기화되었습니다!`);
       });
@@ -1544,7 +1563,7 @@
       try {
         const original=document.getElementById(id), parent=original.parentElement;
         const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-        renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+        renderer.setPixelRatio(Math.min(devicePixelRatio,Number(safeGet("spr_quality")||1.5)));
         renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
         renderer.domElement.style.cssText='position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);pointer-events:none;z-index:1;border-radius:12px';
         parent.style.position='relative'; parent.appendChild(renderer.domElement);
@@ -1615,7 +1634,7 @@
       $('penErase').onclick=()=>{erase=!erase;$('penErase').textContent=erase?'펜으로 변경':'지우개';};$('penClear').onclick=()=>{if(canDraw()){party.game.lines=[];saveCatch().catch(e=>showToast(e.message));}};const c=$('catchCanvas'),pt=e=>{const r=c.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};};c.onpointerdown=e=>{if(canDraw()){pen=pt(e);c.setPointerCapture(e.pointerId);}};c.onpointermove=e=>{if(!pen||!canDraw())return;const q=pt(e);if(party.game.lines.length>=3000)return;party.game.lines.push({...pen,u:q.x,v:q.y,c:erase?'#ffffff':$('penColor').value,w:erase?22:4});pen=q;paintCatch();if(!drawTimer)drawTimer=setTimeout(()=>{drawTimer=null;saveCatch().catch(e=>showToast(e.message));},400);};c.onpointerup=c.onpointercancel=()=>{pen=null;};$('guessForm').onsubmit=e=>{e.preventDefault();const g=party.game,v=$('guessInput').value.trim();if(!g||g.done||g.drawer===state.clientId||!v)return;sendChatMessage('[그림퀴즈 '+g.round+'] '+v);$('guessInput').value='';};
       setInterval(()=>{const g=party.game;if(!g||g.done)return;if(party.host===state.clientId||!window.cloudSync){if(Date.now()>g.end){g.done='시간 종료';saveCatch().catch(()=>{});return;}for(const m of state.messages){if(seenGuess.has(m.id)||m.senderId===g.drawer||!m.text.startsWith('[그림퀴즈 '+g.round+'] '))continue;seenGuess.add(m.id);if(m.text.split('] ').slice(1).join('] ').replace(/\s/g,'')===g.word.replace(/\s/g,'')){g.scores[m.senderId]=(g.scores[m.senderId]||0)+10;g.scores[g.drawer]=(g.scores[g.drawer]||0)+5;g.done=m.nickname+' 정답!';saveCatch().catch(()=>{});break;}}}},500);catchUI();}
     window.addEventListener('DOMContentLoaded', () => {
-      document.getElementById('nicknameInput').value = state.nickname;
+      document.getElementById('roomCodeInput').value=state.roomCode; document.getElementById('nicknameInput').value = state.nickname;
       renderCharGrid();
       bindAllEvents();
       setupParty();
@@ -1632,7 +1651,7 @@
   <script type="module">
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
     import { getAuth, signInAnonymously, signInWithCustomToken } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
-    import { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, deleteDoc, runTransaction, serverTimestamp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+    import { getFirestore, doc, setDoc, collection, addDoc, onSnapshot, query, orderBy, limit, deleteDoc, runTransaction, serverTimestamp, getDocs, getDocFromServer } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
     async function initCloudMultiplayer() {
       try {
@@ -1669,20 +1688,34 @@
         }
 
         const syncApi = {
+ async settings(v){if(!currentRoom||party.host!==user.uid)throw Error('방장만 설정 가능');await setDoc(roomRef(currentRoom),{settings:v},{merge:true});},
+ async unban(id){if(!currentRoom||party.host!==user.uid)throw Error('방장만 가능');await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);let b={...v.data().banned};delete b[id];tx.update(r,{banned:b});});},
+ async ping(){if(!currentRoom)throw Error('접속 필요');let t=performance.now();await getDocFromServer(roomRef(currentRoom));return Math.round(performance.now()-t);},
+ async publicRooms(){const snap=await getDocs(collection(db,'artifacts',appId,'public','data','spr_rooms'));return snap.docs.filter(d=>d.data().settings?.public===true).map(d=>({code:d.id,max:d.data().settings.max,locked:!!d.data().settings.password}));},
  async transferHost(id){if(!currentRoom)throw Error('방에 입장하세요');let code=currentRoom;await runTransaction(db,async tx=>{let r=roomRef(code),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');let m=await tx.get(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,id));if(!m.exists()||v.data().banned?.[id])throw Error('참가자가 없습니다');tx.update(r,{host:id,hostSince:serverTimestamp()});});},
  async claimHost(){if(!currentRoom||appState.left)return;let code=currentRoom;await runTransaction(db,async tx=>{let r=roomRef(code),v=await tx.get(r);if(!v.exists()||v.data().host===user.uid||v.data().banned?.[user.uid])return;let h=await tx.get(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,v.data().host));let since=v.data().hostSince?.toMillis?.()||0;let last=h.data()?.seenAt?.toMillis?.()||0;if(Date.now()-Math.max(since,last)<60000)return;tx.update(r,{host:user.uid,hostSince:serverTimestamp()});});},
  async duelStart(mode){if(!currentRoom||!arHost())throw Error('방장만 가능');const players=arMembers().map(m=>({id:m.id,name:m.nickname,emoji:m.emoji}));if(players.length<2||players.length>4)throw Error('2~4명 필요');if(arMembers().some(m=>!m.ready))throw Error('전원 준비 필요');await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{duel:duelCreate(mode,players),activeTab:'duel',tabUpdatedBy:user.uid});});},
+ async duelTimeout(){if(!currentRoom||!arHost())return;await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r),g=v.data().duel;if(!g||g.mode!=="rummikub"||g.winner||!g.deadline||Date.now()<g.deadline||v.data().host!==user.uid)return;tx.update(r,{duel:duelApply(g,g.players[g.turn].id,"draw",[],[1,1])});});},
  async duelMove(action,ids){if(!currentRoom||appState.left)throw Error('방에 입장하세요');const dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];await runTransaction(db,async tx=>{let r=roomRef(currentRoom),v=await tx.get(r);let g=v.data().duel;tx.update(r,{duel:duelApply(g,user.uid,action,ids,dice)});});},
           async saveArena(v){if(!currentRoom||appState.left)throw Error("방에 입장하세요");await setDoc(roomRef(currentRoom),{arena:v,activeTab:"royal",tabUpdatedBy:user.uid},{merge:true});},
           async pushArenaPlayer(v){if(!currentRoom||appState.left)return;await setDoc(doc(db,"artifacts",appId,"public","data",`spr_${currentRoom}_members`,user.uid),{royal:v},{merge:true});},
           async kick(id){await runTransaction(db,async tx=>{const r=roomRef(currentRoom),v=await tx.get(r);if(v.data().host!==user.uid)throw Error('방장만 가능');tx.update(r,{banned:{...v.data().banned,[id]:true}});});},
-          async leave(){const code=currentRoom;if(!code)return;if(party.host===user.uid){const next=arMembers().find(m=>m.id!==user.uid);if(next)await syncApi.transferHost(next.id).catch(()=>{});}cleanupListeners();arReceive(null);currentRoom=null;await deleteDoc(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,user.uid));},
+          async leave(){if(typeof s9solo!=="undefined" && s9solo)s9Exit();const code=currentRoom;if(!code)return;appState.left=true;if(party.host===user.uid){const next=arMembers().find(m=>m.id!==user.uid);if(next)await syncApi.transferHost(next.id).catch(()=>{});}cleanupListeners();arReceive(null);currentRoom=null;await deleteDoc(doc(db,'artifacts',appId,'public','data',`spr_${code}_members`,user.uid));},
           async saveCatch(g){if(!currentRoom)throw Error('방에 입장하세요');await setDoc(roomRef(currentRoom),{catchGame:g},{merge:true});},
-          connectRoom(roomCode) {
+          async connectRoom(roomCode) {
             if (!auth.currentUser) return;
-            cleanupListeners(); arReceive(null); duelReceive(null);
-            const safeRoom = (roomCode || 'ROYAL01').toUpperCase(); currentRoom=safeRoom;
-            runTransaction(db,async tx=>{const r=roomRef(safeRoom),v=await tx.get(r);if(!v.exists()||!v.data().host)tx.set(r,{host:user.uid,banned:{},hostSince:serverTimestamp()},{merge:true});}).catch(e=>console.error(e));
+            if(typeof s9solo!=="undefined" && s9solo)s9Exit(); cleanupListeners(); arReceive(null); duelReceive(null);
+            const safeRoom = (roomCode || 'ROYAL01').toUpperCase();
+            appState.left=true; currentRoom=null;
+            try { const snap=await getDocFromServer(roomRef(safeRoom)), d=snap.data()||{}, cfg=d.settings||{};
+              if(d.banned?.[user.uid])throw Error('강퇴된 방입니다');
+              if(cfg.password && d.host!==user.uid && await sprPassword(prompt('방 비밀번호')||'')!==cfg.password)throw Error('비밀번호가 일치하지 않습니다');
+              const list=await getDocs(collection(db,'artifacts',appId,'public','data',`spr_${safeRoom}_members`));
+              const live=list.docs.filter(x=>x.id!==user.uid&&Date.now()-(x.data().updatedAt||0)<45000&&!d.banned?.[x.id]);
+              if(live.length>=(cfg.max||8))throw Error('방 인원이 가득 찼습니다');
+            } catch(e){badge.textContent='● 입장 실패';showToast(e.message);return false;}
+            currentRoom=safeRoom; appState.left=false;
+            await runTransaction(db,async tx=>{const r=roomRef(safeRoom),v=await tx.get(r);if(!v.exists()||!v.data().host)tx.set(r,{host:user.uid,banned:{},hostSince:serverTimestamp()},{merge:true});}).catch(e=>console.error(e));
 
             const membersCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`);
             unsubMembers = onSnapshot(membersCol, (snap) => {
@@ -1713,39 +1746,40 @@
             unsubRoom = onSnapshot(roomDoc, (snap) => {
               if (!snap.exists()) return;
               const data = snap.data();
-              party.host=data.host;party.banned=data.banned||{};duelReceive(data.duel||null);
+              party.host=data.host;party.banned=data.banned||{};party.settings=data.settings||{};duelReceive(data.duel||null);
               if(!party.banned[user.uid]) arReceive(data.arena||null);
               if(party.banned[user.uid]){arReceive(null);appState.left=true;appState.members=[];cleanupListeners();renderLobbyUI();showToast('방장에서 강퇴되었습니다. 다른 방에 입장하세요.');catchUI();return;}
               if(!pen && !drawTimer)party.game=data.catchGame||null;catchUI();renderLobbyUI();
-              if ((!arena || arena.finished) && ["royal","duel","catch"].includes(data.activeTab) && data.activeTab !== appState.activeTab && data.tabUpdatedBy !== appState.clientId) {
+              if (!window.sprStayLobby && (!arena || arena.finished) && ["royal","duel","catch"].includes(data.activeTab) && data.activeTab !== appState.activeTab && data.tabUpdatedBy !== appState.clientId) {
                 switchTab(data.activeTab, true);
               }
               if (data.marble && data.marble.updatedBy !== appState.clientId) {
                 applySyncedMarble(data.marble);
               }
             }, (err) => console.error('room sync err:', err));
+            upsertSelf(true); return true;
           },
           async pushMember(member) {
-            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
-            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            if (!auth.currentUser || !currentRoom || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = currentRoom;
             const mDoc = doc(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_members`, appState.clientId);
             await setDoc(mDoc, {...member,seenAt:serverTimestamp()}, { merge: true });
           },
           async pushChat(msgItem) {
-            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
-            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            if (!auth.currentUser || !currentRoom || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = currentRoom;
             const chatCol = collection(db, 'artifacts', appId, 'public', 'data', `spr_${safeRoom}_chat`);
             await addDoc(chatCol, msgItem);
           },
           async pushRoomTab(tabName) {
-            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
-            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            if (!auth.currentUser || !currentRoom || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = currentRoom;
             const roomDoc = doc(db, 'artifacts', appId, 'public', 'data', 'spr_rooms', safeRoom);
             await setDoc(roomDoc, { activeTab: tabName, tabUpdatedBy: appState.clientId, updatedAt: Date.now() }, { merge: true });
           },
           async pushMarble(marblePayload) {
-            if (!auth.currentUser || appState.left || party.banned?.[user.uid]) return;
-            const safeRoom = (appState.roomCode || 'ROYAL01').toUpperCase();
+            if (!auth.currentUser || !currentRoom || appState.left || party.banned?.[user.uid]) return;
+            const safeRoom = currentRoom;
             const roomDoc = doc(db, 'artifacts', appId, 'public', 'data', 'spr_rooms', safeRoom);
             await setDoc(roomDoc, { marble: marblePayload, updatedAt: Date.now() }, { merge: true });
           }
@@ -1753,7 +1787,7 @@
 
         window.cloudSync = syncApi;
         setInterval(()=>{if(party.host!==user.uid&&!state.left)syncApi.claimHost().catch(()=>{});},15000);
-        syncApi.connectRoom(appState.roomCode);
+        if(!await syncApi.connectRoom(appState.roomCode))return;
         appState.members = [];
         upsertSelf(true);
         catchUI();
@@ -1765,5 +1799,65 @@
     initCloudMultiplayer();
   </script>
 <script src="online3d.js"></script>
+<script src="upgrade8.js"></script>
+<script src="games9.js"></script>
+<script>
+(() => {
+  const card = document.getElementById('roomChatCard');
+  const input = document.getElementById('chatInput');
+  const form = document.getElementById('chatForm');
+  const anchor = document.createComment('original room chat position');
+  card.before(anchor);
+  const dock = document.createElement('aside');
+  dock.id = 'gameChatDock'; dock.hidden = true;
+  dock.setAttribute('aria-label','게임 중 방 채팅');
+  const toggle = document.createElement('button');
+  toggle.id = 'gameChatToggle'; toggle.type = 'button';
+  toggle.setAttribute('aria-controls','roomChatCard');
+  dock.append(toggle);
+  let open = innerWidth >= 1200, lastTab = 'lobby';
+  let lastMessage = '', unread = 0;
+  function refresh() {
+    const game = lastTab !== 'lobby';
+    card.hidden = game && !open;
+    dock.hidden = !game;
+    document.body.classList.toggle('game-chat-open', game && open);
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '💬 채팅 접기' : '💬 채팅 열기' + (unread ? ' ('+unread+')' : '');
+  }
+  window.placeGameChat = function(tab) {
+    lastTab = tab;
+    if (tab === 'lobby') { anchor.after(card); dock.hidden=true; unread=0; }
+    else {
+      const panel = document.getElementById('tab-'+tab);
+      if (!panel) return;
+      if(dock.parentElement !== panel) panel.append(dock);
+      if(card.parentElement !== dock) dock.prepend(card);
+    }
+    refresh();
+  };
+  toggle.onclick = () => {
+    open = !open; if(open) unread=0;
+    refresh();
+    if(open) input.focus(); else {input.blur(); toggle.blur();}
+    requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));
+  };
+  input.placeholder = '메시지 입력 · Enter 전송';
+  input.addEventListener('keydown', e => {
+    if(e.key==='Escape') {e.preventDefault(); input.blur();}
+    if(e.key==='Enter' && (e.isComposing || e.keyCode===229)) e.preventDefault();
+    e.stopPropagation();
+  });
+  form.addEventListener('submit', () => {if(lastTab!=='lobby') input.focus();});
+  // Keep normal game controls from intercepting focused chat buttons.
+  dock.addEventListener('keydown', e => {if(e.target!==input) e.stopPropagation();});
+  setInterval(()=>{
+    const msg = state.messages.at(-1);
+    const id = state.roomCode + ':' + (msg?.id || '');
+    if(id!==lastMessage){if(lastMessage && msg && msg.senderId!==state.clientId && lastTab!=='lobby' && !open && lastMessage.startsWith(state.roomCode+':')) unread++; lastMessage=id; refresh();}
+  },500);
+  window.placeGameChat(state.activeTab);
+})();
+</script>
 </body>
 </html>
